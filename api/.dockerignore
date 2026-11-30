@@ -1,5 +1,13 @@
-Dockerfile
-.dockerignore
-**/node_modules/
-test
+node_modules
+dist
+coverage
 .env
+.env.*
+!.env.example
+*.log
+*.zip
+tests
+scripts
+docs
+.git
+.github
