@@ -1,0 +1,57 @@
+name: API
+
+on:
+  pull_request:
+    paths: ['api/**', '.github/workflows/api-ci.yml']
+  push:
+    branches: [main, dev]
+    paths: ['api/**', '.github/workflows/api-ci.yml']
+
+concurrency:
+  group: api-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  api:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: api
+    services:
+      postgres:
+        image: postgres:15
+        env:
+          POSTGRES_USER: mobilite
+          POSTGRES_PASSWORD: mobilite
+          POSTGRES_DB: mobilite
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U mobilite" --health-interval 5s --health-timeout 5s
+          --health-retries 10
+    env:
+      DATABASE_URL: postgresql://mobilite:mobilite@localhost:5432/mobilite
+      DEMO_ADMIN_PASSWORD: ci-admin-password
+      DEMO_STUDENT_PASSWORD: ci-student-password
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: api/package-lock.json
+      - run: npm ci
+      - run: npx prisma generate
+      - name: Formatage
+        run: npm run format:check
+      - name: Linter
+        run: npm run lint
+      - name: Types
+        run: npm run typecheck
+      - name: Tests
+        run: npm test
+      - name: Migrations et seed sur une base vierge
+        run: npx prisma migrate deploy && npm run db:seed
+      - name: Build
+        run: npm run build
+      - name: Dépendances vulnérables
+        run: npm audit --omit=dev --audit-level=high

@@ -1,0 +1,220 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  STUDENT
+  ADMIN
+}
+
+enum Continent {
+  EUROPE
+  ASIA
+  AFRICA
+  NORTH_AMERICA
+  SOUTH_AMERICA
+  OCEANIA
+}
+
+enum EnglishTest {
+  TOEIC
+  IELTS
+}
+
+enum CriterionSource {
+  BUILTIN
+  ATTRIBUTE
+}
+
+enum Algorithm {
+  GALE_SHAPLEY
+  BOSTON
+}
+
+enum PhotoKind {
+  CAMPUS
+  CITY
+}
+
+enum DevicePlatform {
+  IOS
+  ANDROID
+}
+
+/// Compte de connexion (étudiant ou administrateur)
+model User {
+  id           String    @id @default(uuid())
+  email        String    @unique
+  passwordHash String
+  role         Role
+  createdAt    DateTime  @default(now())
+  student      Student?
+  sessions     Session[]
+  devices      Device[]
+}
+
+/// Session de connexion. Seul le hash SHA-256 du token est stocké.
+model Session {
+  id        String   @id @default(uuid())
+  tokenHash String   @unique
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  ip        String?
+  userAgent String?
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+
+  @@index([userId])
+}
+
+/// Appareil mobile enregistré pour les notifications push
+model Device {
+  id        String         @id @default(uuid())
+  token     String         @unique
+  platform  DevicePlatform
+  userId    String
+  user      User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt DateTime       @default(now())
+  updatedAt DateTime       @updatedAt
+}
+
+/// Profil étudiant (fictif, généré)
+model Student {
+  id               String       @id @default(uuid())
+  userId           String       @unique
+  user             User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  firstName        String
+  lastName         String
+  gpa              Float
+  englishTest      EnglishTest
+  englishScore     Float
+  associativeScore Float
+  /// Valeurs des critères ajoutés par l'admin : { "projetPerso": 12, "absences": 3 }
+  attributes       Json         @default("{}")
+  wishes           Wish[]
+  assignments      Assignment[]
+}
+
+/// Université partenaire (réelle, partenariat fictif)
+model University {
+  id               String       @id @default(uuid())
+  slug             String       @unique
+  name             String
+  city             String
+  country          String
+  continent        Continent
+  latitude         Float
+  longitude        Float
+  description      String
+  fields           String[]
+  teachingLanguage String
+  /// Vie locale : ville, culture, vie étudiante (rédigé)
+  localLife        String       @default("")
+  /// Coûts mensuels estimés en euros (voir sources, rubrique costOfLiving)
+  housingCost      Int?
+  foodCost         Int?
+  transportCost    Int?
+  monthlyCost      Int?
+  seats            Int
+  minGpa           Float
+  minEnglish       Int
+  duration         String
+  period           String
+  fees             String?
+  /// Sources des données réelles : [{ "label": "...", "url": "...", "covers": ["identity", ...] }]
+  sources          Json         @default("[]")
+  photos           Photo[]
+  wishes           Wish[]
+  assignments      Assignment[]
+
+  @@index([continent])
+  @@index([country])
+}
+
+/// Photo sous licence libre, toujours créditée
+model Photo {
+  id            String      @id @default(uuid())
+  universityId String
+  university   University @relation(fields: [universityId], references: [id], onDelete: Cascade)
+  kind          PhotoKind
+  url           String
+  author        String
+  license       String
+  /// Lien vers le texte de la licence
+  licenseUrl    String?
+  /// Page de la photo sur Wikimedia Commons (auteur et licence vérifiables)
+  sourceUrl     String?
+  alt           String
+}
+
+/// Vœu d'un étudiant (rang 1 à 5)
+model Wish {
+  id            String      @id @default(uuid())
+  studentId     String
+  student       Student     @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  universityId String
+  university   University @relation(fields: [universityId], references: [id], onDelete: Restrict)
+  rank          Int
+
+  @@unique([studentId, rank])
+  @@unique([studentId, universityId])
+}
+
+/// Critère utilisable par le moteur de règles
+model Criterion {
+  id        String          @id @default(uuid())
+  key       String          @unique
+  label     String
+  source    CriterionSource
+  min       Float
+  max       Float
+  createdAt DateTime        @default(now())
+}
+
+/// Configuration de règles, immuable et versionnée
+model Ruleset {
+  id          String       @id @default(uuid())
+  version     Int          @unique
+  name        String
+  rules       Json
+  createdAt   DateTime     @default(now())
+  simulations Simulation[]
+}
+
+/// Exécution d'un algorithme d'affectation
+model Simulation {
+  id              String        @id @default(uuid())
+  rulesetId String
+  ruleset   Ruleset @relation(fields: [rulesetId], references: [id])
+  algorithm       Algorithm
+  /// Copie des données d'entrée, pour rejouer l'affectation à l'identique
+  inputSnapshot   Json
+  metrics         Json
+  durationMs      Float
+  published       Boolean       @default(false)
+  publishedAt     DateTime?
+  replayOfId      String?
+  createdAt       DateTime      @default(now())
+  assignments     Assignment[]
+}
+
+/// Résultat d'un étudiant dans une simulation
+model Assignment {
+  id            String       @id @default(uuid())
+  simulationId  String
+  simulation    Simulation   @relation(fields: [simulationId], references: [id], onDelete: Cascade)
+  studentId     String
+  student       Student      @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  universityId String?
+  university   University? @relation(fields: [universityId], references: [id], onDelete: SetNull)
+  wishRank      Int?
+  score         Float
+  explanation   Json
+
+  @@unique([simulationId, studentId])
+}
