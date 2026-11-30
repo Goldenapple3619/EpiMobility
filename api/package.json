@@ -1,0 +1,23 @@
+{
+  "name": "epimobility-api",
+  "version": "0.2.0",
+  "description": "EpiMobility api",
+  "license": "ISC",
+  "private": true,
+  "type": "commonjs",
+  "main": "index.js",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "start": "node .",
+    "test": "node --test --test-concurrency=1 \"test/**/*.test.js\""
+  },
+  "dependencies": {
+    "cookie-parser": "^1.4.7",
+    "express": "^5.1.0",
+    "express-rate-limit": "^8.2.0",
+    "helmet": "^8.1.0",
+    "pg": "^8.16.0"
+  }
+}
