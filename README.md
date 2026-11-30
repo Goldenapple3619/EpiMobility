@@ -22,25 +22,25 @@ http://localhost {
 #### Running
 
 ```
-docker compose -f docker-compose.dev.yml up -d --build
+sh ./scripts/start-dev.sh
 ```
 
 #### Checking logs
 
 ```
-docker compose -f docker-compose.dev.yml logs [service]
+docker compose logs [service]
 ```
 
 #### Stopping
 
 ```
-docker compose -f docker-compose.dev.yml down --remove-orphans
+docker compose down --remove-orphans
 ```
 
 #### Remove volumes
 
 ```
-docker compose -f docker-compose.dev.yml down --remove-orphans -v
+docker compose down --remove-orphans -v
 ```
 
 
@@ -49,7 +49,7 @@ docker compose -f docker-compose.dev.yml down --remove-orphans -v
 #### Running
 
 ```
-docker compose up -d --build
+sh ./scripts/start-prod.sh
 ```
 
 #### Checking logs

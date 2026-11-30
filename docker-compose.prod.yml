@@ -1,0 +1,12 @@
+networks:
+  proxy:
+    external: true
+    name: caddy_proxy
+
+
+  web:
+    networks:
+      edge:
+      proxy:
+        aliases:
+          - mobility-web
