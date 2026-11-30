@@ -5,9 +5,6 @@ networks:
   edge:
   data:
     internal: true
-  proxy:
-    external: true
-    name: caddy_proxy
 
 x-logging: &log
   driver: json-file
@@ -62,8 +59,5 @@ services:
         condition: service_healthy
     networks:
       edge:
-      proxy:
-        aliases:
-          - mobility-web
     restart: unless-stopped
     logging: *log
