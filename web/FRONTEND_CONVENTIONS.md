@@ -54,6 +54,10 @@ Les interfaces étudiant et administration consomment la même API REST que l'ap
   paramètres d'URL compris).
 - Messages d'échec de connexion génériques (`features/auth/loginErrors.ts`) ; aucun jeton ni mot
   de passe n'est stocké dans le navigateur.
+- **Déconnexion** : l'interface est toujours fermée, mais si `POST /auth/logout` échoue (réseau,
+  5xx), `signOut()` renvoie `'failed'` et un avertissement persistant (« Déconnexion non
+  confirmée par le serveur ») propose « Réessayer la déconnexion ». Un 401 vaut confirmation
+  (session déjà fermée). Ne jamais présenter un échec serveur comme une déconnexion réussie.
 
 ### Prérequis d'hébergement (à coordonner avec le pôle Infrastructure)
 
@@ -77,7 +81,12 @@ Les interfaces étudiant et administration consomment la même API REST que l'ap
 
 ## Carte interactive (WEB-11)
 
-Vue « Carte » du catalogue (`?vue=carte`), mêmes filtres que la liste. Code : `src/features/map/`.
+Vue « Carte » du catalogue (`?vue=carte`), mêmes filtres que la liste.
+
+> Paramètres d'URL du catalogue (`catalogueParams.ts`) : valeurs contrôlées par
+> `Object.hasOwn` sur des listes fermées (jamais l'opérateur `in`, qui accepte `constructor`,
+> `toString`…), page entière décimale stricte bornée à 10 000, recherche limitée à 100 caractères ;
+> toute valeur inconnue ou malformée est ignorée. Code : `src/features/map/`.
 
 | Élément | Choix | Licence |
 | --- | --- | --- |
@@ -115,6 +124,9 @@ Vue « Carte » du catalogue (`?vue=carte`), mêmes filtres que la liste. Code :
   reste l'autorité (erreurs 403/409/422 affichées, brouillon conservé en cas d'échec réseau).
 - Brouillon non enregistré : badge « Modifications non enregistrées » et avertissement natif
   du navigateur avant de quitter la page.
+- Date limite : `useDeadlinePassed` arme un minuteur sur l'échéance ; si la campagne expire page
+  ouverte, la page passe en lecture seule, l'expiration est annoncée, le focus est replacé sur le
+  message et la fenêtre de validation se ferme (même chose pour « Ajouter à mes vœux »).
 
 ## Bibliothèque de composants UI
 

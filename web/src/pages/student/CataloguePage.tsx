@@ -10,6 +10,7 @@ import {
   readCriteria,
   readPage,
   readView,
+  restrictToOptions,
   writeCriteria,
   type CatalogueCriteria,
   type CatalogueView,
@@ -35,11 +36,14 @@ export function CataloguePage() {
   const api = useApi()
   const location = useLocation()
   const [searchParams, setSearchParams] = useSearchParams()
-  const criteria = readCriteria(searchParams)
+  const filterOptions = useCatalogueFilterOptions()
+  const criteria = restrictToOptions(
+    readCriteria(searchParams),
+    filterOptions.status === 'success' ? filterOptions.data : null,
+  )
   const page = readPage(searchParams)
   const view = readView(searchParams)
   const catalogue = useUniversityCatalogue(criteria, page)
-  const filterOptions = useCatalogueFilterOptions()
   // Les boutons de pagination et « Réessayer » disparaissent pendant le rechargement : le focus
   // est déplacé sur la zone de résultats (stable) pour ne pas retomber sur <body>.
   const resultsRef = useRef<HTMLDivElement>(null)

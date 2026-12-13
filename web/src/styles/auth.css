@@ -37,3 +37,17 @@
   font-size: 0.95em;
   overflow-wrap: anywhere;
 }
+
+/* Correctif : déconnexion non confirmée par le serveur */
+.server-logout {
+  padding-top: var(--space-4);
+}
+
+.server-logout .alert__message p {
+  margin: 0 0 var(--space-3);
+}
+
+.server-logout:focus-visible {
+  outline: 3px solid var(--color-primary);
+  outline-offset: 2px;
+}
