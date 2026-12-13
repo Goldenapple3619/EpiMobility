@@ -8,7 +8,15 @@ import {
   mockWishes,
 } from '@/mocks/data/fixtures'
 import { mockUniversities } from '@/mocks/data/universities'
-import type { AuthUser, Page, PageParams, Wish } from '@/types/domain'
+import {
+  CEFR_LEVELS,
+  type AuthUser,
+  type Continent,
+  type Page,
+  type PageParams,
+  type UniversityFilterOptions,
+  type Wish,
+} from '@/types/domain'
 import { ApiError, errorMessages, messageForStatus } from '../http/ApiError'
 import { DEMO_SESSION_STORAGE_KEY } from './sessionStorageKey'
 import type { CallOptions, EpiMobilityApi } from './types'
@@ -240,10 +248,20 @@ export function createMockApi({
         respondGuarded(
           () => {
             const search = filters.search ? normalize(filters.search.trim()) : ''
+            const maxLevel = filters.englishLevelMax
+              ? CEFR_LEVELS.indexOf(filters.englishLevelMax)
+              : null
+            // Filtres combinés (ET logique). Une donnée absente ne satisfait jamais un filtre actif.
             const filtered = mockUniversities.filter(
               (university) =>
                 (!search || normalize(`${university.name} ${university.city}`).includes(search)) &&
-                (!filters.countryCode || university.countryCode === filters.countryCode),
+                (!filters.countryCode || university.countryCode === filters.countryCode) &&
+                (!filters.continent || university.continent === filters.continent) &&
+                (!filters.language || university.teachingLanguages.includes(filters.language)) &&
+                (!filters.costOfLiving || university.costOfLiving === filters.costOfLiving) &&
+                (maxLevel === null ||
+                  (university.englishLevel !== null &&
+                    CEFR_LEVELS.indexOf(university.englishLevel) <= maxLevel)),
             )
             return paginate(filtered, filters)
           },
@@ -253,6 +271,30 @@ export function createMockApi({
       get: (id, options) =>
         respondGuarded(
           () => mockUniversities.find((university) => university.id === id) ?? notFound(),
+          latencyMs,
+          options,
+        ),
+      filterOptions: (options) =>
+        respondGuarded(
+          () => {
+            const countries = new Map<string, UniversityFilterOptions['countries'][number]>()
+            const continents = new Set<Continent>()
+            const languages = new Set<string>()
+            for (const university of mockUniversities) {
+              countries.set(university.countryCode, {
+                code: university.countryCode,
+                name: university.countryName,
+                continent: university.continent,
+              })
+              if (university.continent) continents.add(university.continent)
+              for (const language of university.teachingLanguages) languages.add(language)
+            }
+            return {
+              continents: [...continents].sort(),
+              countries: [...countries.values()].sort((a, b) => a.name.localeCompare(b.name, 'fr')),
+              languages: [...languages].sort(),
+            }
+          },
           latencyMs,
           options,
         ),

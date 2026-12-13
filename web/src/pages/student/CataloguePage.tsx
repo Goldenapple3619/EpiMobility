@@ -1,71 +1,56 @@
-import { useRef, useState, type FormEvent } from 'react'
+import { useRef } from 'react'
 import { useSearchParams } from 'react-router'
-import { Badge, Button, Table, TextField, type TableColumn } from '@/components/ui'
-import { formatLanguages } from '@/features/catalogue/languages'
-import { useUniversityCatalogue } from '@/features/catalogue/useUniversityCatalogue'
-import type { University } from '@/types/domain'
+import { Alert, Button, EmptyState, ErrorState, LoadingState } from '@/components/ui'
+import { CatalogueFilters } from '@/features/catalogue/CatalogueFilters'
+import {
+  EMPTY_CRITERIA,
+  countActiveFilters,
+  readCriteria,
+  readPage,
+  writeCriteria,
+  type CatalogueCriteria,
+} from '@/features/catalogue/catalogueParams'
+import { UniversityCard } from '@/features/catalogue/UniversityCard'
+import {
+  useCatalogueFilterOptions,
+  useUniversityCatalogue,
+} from '@/features/catalogue/useUniversityCatalogue'
+import { useApi } from '@/services/api/useApi'
 
-const columns: readonly TableColumn<University>[] = [
-  {
-    key: 'name',
-    header: 'Destination',
-    isRowHeader: true,
-    render: (university) => (
-      <span className="catalogue__name">
-        {university.name}
-        {university.isFictional ? <Badge tone="info">Fictive</Badge> : null}
-      </span>
-    ),
-  },
-  { key: 'city', header: 'Ville', render: (university) => university.city },
-  { key: 'country', header: 'Pays', render: (university) => university.countryName },
-  {
-    key: 'languages',
-    header: 'Langues d’enseignement',
-    render: (university) => formatLanguages(university.teachingLanguages),
-  },
-  { key: 'seats', header: 'Places', align: 'end', render: (university) => university.seats },
-]
-
-const SEARCH_INPUT_ID = 'catalogue-search'
-
-function readPage(value: string | null): number {
-  const page = Number(value)
-  return Number.isInteger(page) && page > 0 ? page : 1
+function resultSummary(total: number, criteria: CatalogueCriteria): string {
+  const plural = total > 1 ? 's' : ''
+  const filters = countActiveFilters(criteria)
+  const parts = [`${total} destination${plural} trouvée${plural}`]
+  if (criteria.search) parts.push(`pour « ${criteria.search} »`)
+  if (filters > 0) parts.push(`avec ${filters} filtre${filters > 1 ? 's' : ''}`)
+  return `${parts.join(' ')}.`
 }
 
 export function CataloguePage() {
+  const api = useApi()
   const [searchParams, setSearchParams] = useSearchParams()
-  const search = searchParams.get('q')?.trim() ?? ''
-  const page = readPage(searchParams.get('page'))
-  const [draft, setDraft] = useState(search)
-  const catalogue = useUniversityCatalogue(search, page)
-  // Les boutons de pagination, « Effacer » et « Réessayer » disparaissent pendant le
-  // rechargement : le focus est déplacé sur un élément stable pour ne pas retomber sur <body>.
+  const criteria = readCriteria(searchParams)
+  const page = readPage(searchParams)
+  const catalogue = useUniversityCatalogue(criteria, page)
+  const filterOptions = useCatalogueFilterOptions()
+  // Les boutons de pagination et « Réessayer » disparaissent pendant le rechargement : le focus
+  // est déplacé sur la zone de résultats (stable) pour ne pas retomber sur <body>.
   const resultsRef = useRef<HTMLDivElement>(null)
+  const isDemo = api.mode === 'mock'
+  const resultsTitle = isDemo ? 'Destinations partenaires (fictives)' : 'Destinations partenaires'
 
-  function updateParams(next: { q?: string; page?: number }) {
-    const params = new URLSearchParams()
-    const q = next.q ?? search
-    const p = next.page ?? 1
-    if (q) params.set('q', q)
-    if (p > 1) params.set('page', String(p))
-    setSearchParams(params)
+  function applyCriteria(next: CatalogueCriteria) {
+    // Tout changement de critère revient à la première page.
+    setSearchParams(writeCriteria(next, 1))
   }
 
-  function handleSearch(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault()
-    updateParams({ q: draft.trim(), page: 1 })
-  }
-
-  function clearSearch() {
-    setDraft('')
-    updateParams({ q: '', page: 1 })
-    document.getElementById(SEARCH_INPUT_ID)?.focus()
+  function resetFilters() {
+    applyCriteria(EMPTY_CRITERIA)
+    resultsRef.current?.focus()
   }
 
   function goToPage(nextPage: number) {
-    updateParams({ page: nextPage })
+    setSearchParams(writeCriteria(criteria, nextPage))
     resultsRef.current?.focus()
   }
 
@@ -75,6 +60,54 @@ export function CataloguePage() {
   }
 
   const result = catalogue.status === 'success' ? catalogue.data : null
+  const pageOutOfRange = result !== null && result.items.length === 0 && result.totalItems > 0
+
+  let content
+  if (catalogue.status === 'loading') {
+    content = <LoadingState />
+  } else if (catalogue.status === 'error') {
+    content = <ErrorState message={catalogue.error} onRetry={retry} />
+  } else if (pageOutOfRange) {
+    content = (
+      <EmptyState
+        title="Cette page n’existe pas"
+        description={`Les résultats tiennent sur ${result.totalPages} page${result.totalPages > 1 ? 's' : ''}.`}
+        action={
+          <Button variant="secondary" onClick={() => goToPage(1)}>
+            Revenir à la première page
+          </Button>
+        }
+      />
+    )
+  } else if (!result || result.items.length === 0) {
+    content = (
+      <EmptyState
+        title="Aucune destination trouvée"
+        description={
+          criteria.search || countActiveFilters(criteria) > 0
+            ? 'Essayez un autre terme, retirez un filtre ou réinitialisez les filtres.'
+            : 'Aucune destination n’est encore publiée.'
+        }
+        action={
+          criteria.search || countActiveFilters(criteria) > 0 ? (
+            <Button variant="secondary" onClick={resetFilters}>
+              Réinitialiser les filtres
+            </Button>
+          ) : null
+        }
+      />
+    )
+  } else {
+    content = (
+      <ul className="university-grid">
+        {result.items.map((university) => (
+          <li key={university.id}>
+            <UniversityCard university={university} />
+          </li>
+        ))}
+      </ul>
+    )
+  }
 
   return (
     <section className="section page-section" aria-labelledby="page-title">
@@ -86,49 +119,39 @@ export function CataloguePage() {
           pédagogique, tous les partenariats sont fictifs.
         </p>
 
-        <form className="catalogue__search" role="search" onSubmit={handleSearch}>
-          <TextField
-            id={SEARCH_INPUT_ID}
-            label="Rechercher une destination"
-            type="search"
-            hint="Nom de l’établissement ou de la ville."
-            value={draft}
-            onChange={(event) => setDraft(event.target.value)}
-          />
-          <div className="catalogue__search-actions">
-            <Button type="submit">Rechercher</Button>
-            {search ? (
-              <Button variant="ghost" onClick={clearSearch}>
-                Effacer la recherche
-              </Button>
-            ) : null}
-          </div>
-        </form>
+        {isDemo ? (
+          <Alert tone="info" title="Données de test">
+            Les établissements affichés sont fictifs et générés pour tester l’interface. Ils ne
+            constituent pas le catalogue réel des destinations.
+          </Alert>
+        ) : null}
 
-        <p className="catalogue__count" role="status">
-          {result
-            ? `${result.totalItems} destination${result.totalItems > 1 ? 's' : ''} trouvée${result.totalItems > 1 ? 's' : ''}${search ? ` pour « ${search} »` : ''}.`
-            : ''}
-        </p>
-
-        <Table
-          caption="Destinations partenaires (fictives)"
-          columns={columns}
-          rows={result?.items ?? []}
-          getRowKey={(university) => university.id}
-          isLoading={catalogue.status === 'loading'}
-          error={catalogue.status === 'error' ? catalogue.error : null}
-          onRetry={retry}
-          regionRef={resultsRef}
-          emptyTitle="Aucune destination trouvée"
-          emptyDescription={
-            search
-              ? 'Essayez un autre terme ou effacez la recherche.'
-              : 'Aucune destination n’est encore publiée.'
-          }
+        <CatalogueFilters
+          criteria={criteria}
+          options={filterOptions}
+          onChange={applyCriteria}
+          onReset={resetFilters}
         />
 
-        {result && result.totalPages > 1 ? (
+        <p className="catalogue__count" role="status">
+          {result && !pageOutOfRange ? resultSummary(result.totalItems, criteria) : ''}
+        </p>
+
+        <div
+          ref={resultsRef}
+          className="catalogue-results"
+          role="region"
+          aria-labelledby="catalogue-results-title"
+          aria-busy={catalogue.status === 'loading' || undefined}
+          tabIndex={-1}
+        >
+          <h2 id="catalogue-results-title" className="catalogue-results__title">
+            {resultsTitle}
+          </h2>
+          {content}
+        </div>
+
+        {result && result.totalPages > 1 && !pageOutOfRange ? (
           <nav className="pagination" aria-label="Pagination du catalogue">
             <Button
               variant="secondary"

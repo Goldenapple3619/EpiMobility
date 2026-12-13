@@ -61,7 +61,15 @@ navigateur ne sont qu'un confort d'interface et ne remplacent pas ces contrôles
 ## 3. Pagination et filtres (À valider)
 
 Requête : `?page=1&pageSize=20` (page à partir de 1, `pageSize` ≤ 100), filtres en paramètres
-simples (`search`, `countryCode`). Paramètre répété pour une liste (`lang=fr&lang=en`).
+simples (`search`, `countryCode`).
+
+**Catalogue (WEB-09)** — filtres combinés en ET logique, envoyés à `GET /universities` :
+`search`, `continent` (`africa`, `asia`, `europe`, `north-america`, `south-america`, `oceania`),
+`countryCode` (ISO 3166-1), `language` (ISO 639-1), `englishLevelMax` (CECRL `A2`…`C2` :
+destinations dont l'exigence ne dépasse pas ce niveau), `costOfLiving` (`low`, `moderate`, `high`).
+Une donnée absente ne satisfait jamais un filtre actif (ex. niveau d'anglais non renseigné exclu
+d'un filtre « B2 ou moins »). Côté interface, les filtres sont aussi dans l'URL du catalogue
+(`q`, `continent`, `pays`, `langue`, `anglais`, `cout`, `page`), donc partageables. Paramètre répété pour une liste (`lang=fr&lang=en`).
 Les paramètres vides ne sont pas envoyés.
 
 Réponse d'une liste paginée :
@@ -117,6 +125,7 @@ sont dans `src/types/domain.ts`.
 | GET | `/auth/me` | connecté | `AuthUser` ; 401 `UNAUTHENTICATED` ou `SESSION_EXPIRED` | rechargement, expiration (mock uniquement) |
 | POST | `/auth/logout` | connecté | 204 ; invalide le cookie | déconnexion (mock uniquement) |
 | GET | `/universities` | étudiant, admin | `Page<University>` ; filtres `search`, `countryCode` | catalogue étudiant |
+| GET | `/universities/filters` | étudiant, admin | `UniversityFilterOptions` (continents, pays avec continent, langues présents) | filtres du catalogue (WEB-09) |
 | GET | `/universities/{id}` | étudiant, admin | `University` ou 404 | — (prévu) |
 | GET | `/students` | admin | `Page<Student>` ; filtre `search` | — (prévu) |
 | GET | `/me/wishes` | étudiant | `Wish[]` triés par `rank` | — (prévu) |
@@ -134,6 +143,12 @@ sont dans `src/types/domain.ts`.
 
 - **University** : `id`, `name`, `city`, `countryCode`, `countryName`, `teachingLanguages[]`,
   `seats`, `description`, `isFictional`, `sourceUrl` (obligatoire si l'établissement est réel).
+  Ajouts WEB-09/10, tous **nullables ou listes possiblement vides** (« Non renseigné » à
+  l'écran) : `continent`, `englishLevel` (CECRL minimal), `costOfLiving`, `monthlyBudgetEur`
+  (`{ min, max }`), `coordinates` (`{ latitude, longitude }` WGS 84), `disciplines[]`,
+  `admissionRequirements`, `durations[]` (`semester`, `year`), `tuitionFees`, `image`
+  (`src`, `alt`, `author`, `license`, `licenseUrl`, `sourceUrl`), `sources[]`
+  (`label`, `url`, `consultedOn`).
 - **Student** : `id`, `studentNumber`, `firstName`, `lastName`, `email`, `program`, `year`.
   Données personnelles : accès réservé à l'administration (à confirmer RGPD).
 - **Wish** : `id`, `studentId`, `universityId`, `rank` (1 = premier choix), `createdAt`, `updatedAt`.
@@ -159,6 +174,8 @@ sont dans `src/types/domain.ts`.
 8. Remplacement atomique des vœux (`PUT /me/wishes`) ou routes unitaires ; contrôle des doublons
    et de la date limite côté serveur.
 9. Champs exacts de `University` (langues, niveau requis, domaines, durée…) et source des données réelles.
+   **WEB-09/10** : proposition au §5 ; route `/universities/filters` et sémantique de
+   `englishLevelMax` à confirmer.
 10. Champs du `Student` réellement nécessaires (minimisation des données personnelles).
 11. Structure des critères d'un `Ruleset` et déclenchement d'une `Simulation` (POST asynchrone ?).
 12. Versionnement de l'API (`/api/v1` ?).
@@ -166,8 +183,12 @@ sont dans `src/types/domain.ts`.
 ## 7. Mode mock
 
 - Implémentation : `src/services/api/mockApi.ts`, données : `src/mocks/data/`.
-- Sept destinations **entièrement fictives** (noms et villes inventés, marqués `isFictional: true`,
-  sans source), trois étudiants fictifs (adresses `example.org`), une règle et une simulation de démonstration.
+- **100 destinations de TEST entièrement fictives** (WEB-09 ; noms et villes inventés, marqués
+  `isFictional: true`, sans source ni image), générées de façon déterministe dans
+  `src/mocks/data/universities.ts`. Ce n'est **pas** le catalogue réel. Certaines données sont
+  volontairement absentes (niveau d'anglais, coût, coordonnées, description) et deux
+  coordonnées sont invalides (`uni-fictive-50`, `uni-fictive-77`) pour tester l'interface.
+  Trois étudiants fictifs (adresses `example.org`), une règle et une simulation de démonstration.
 - Latence simulée de 400 ms pour rendre visibles les états de chargement ; annulation respectée.
 - **Comptes de démonstration (WEB-08)**, définis dans `src/mocks/data/accounts.ts` et affichés sur
   `/connexion` en mode mock : étudiant `etudiant.demo` / `demo-etudiant-2026`, administration
