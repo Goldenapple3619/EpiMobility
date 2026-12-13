@@ -1,0 +1,138 @@
+/* WEB-12 — Gestion des cinq vœux */
+
+.wishes {
+  display: grid;
+  gap: var(--space-6);
+  margin-top: var(--space-6);
+}
+
+.wishes__summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.wishes__count {
+  margin: 0;
+}
+
+.wishes__empty {
+  padding: var(--space-6);
+  border: 2px dashed var(--color-outline);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+}
+
+.wishes__empty p {
+  margin: 0;
+}
+
+.wishes__list {
+  display: grid;
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.wishes__item {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-4);
+  padding: var(--space-4) var(--space-6);
+  border: 1px solid var(--color-outline);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-card);
+}
+
+@media (max-width: 760px) {
+  .wishes__item {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+
+  .wishes__item > .wishes__buttons {
+    grid-column: 1 / -1;
+  }
+}
+
+.wishes__rank {
+  display: grid;
+  place-items: center;
+  width: 2.5rem;
+  height: 2.5rem;
+  border-radius: 50%;
+  background: var(--color-primary);
+  color: var(--color-surface);
+  font-size: 1.1rem;
+  font-weight: 800;
+}
+
+.wishes__name {
+  margin: 0;
+  font-weight: 700;
+}
+
+.wishes__place {
+  margin: 0;
+  color: var(--color-muted);
+  font-size: 0.95rem;
+}
+
+.wishes__buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.wishes__replace {
+  display: grid;
+  gap: var(--space-2);
+  margin-top: var(--space-3);
+  max-width: 32rem;
+}
+
+.wishes__add {
+  padding: var(--space-6);
+  border: 1px solid var(--color-outline);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+}
+
+.wishes__add h2 {
+  margin: 0 0 var(--space-3);
+  font-size: 1.2rem;
+}
+
+.wishes__add p {
+  margin: 0 0 var(--space-3);
+}
+
+.wishes__add-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 0 var(--space-4);
+}
+
+.wishes__add-row .field {
+  flex: 1 1 22rem;
+}
+
+.wishes__add-row > .btn {
+  margin-bottom: var(--space-4);
+}
+
+.wishes__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.wishes__confirm {
+  margin: 0;
+  padding-inline-start: var(--space-6);
+}

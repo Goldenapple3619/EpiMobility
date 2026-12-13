@@ -128,8 +128,10 @@ sont dans `src/types/domain.ts`.
 | GET | `/universities/filters` | étudiant, admin | `UniversityFilterOptions` (continents, pays avec continent, langues présents) | filtres du catalogue (WEB-09) |
 | GET | `/universities/{id}` | étudiant, admin | `University` ou 404 | fiche détaillée (WEB-10) |
 | GET | `/students` | admin | `Page<Student>` ; filtre `search` | — (prévu) |
-| GET | `/me/wishes` | étudiant | `Wish[]` triés par `rank` | — (prévu) |
-| PUT | `/me/wishes` | étudiant | corps `{ "wishes": [{ "universityId", "rank" }] }` → `Wish[]` ; 422 si trop de vœux | — (prévu) |
+| GET | `/me/wishes` | étudiant | `Wish[]` triés par `rank` | page « Mes vœux », fiche (WEB-10/12) |
+| PUT | `/me/wishes` | étudiant | corps `{ "wishes": [{ "universityId", "rank" }] }` → `Wish[]` (brouillon de 0 à 5 vœux, rangs 1..n) ; 422 `TOO_MANY_WISHES`, `DUPLICATE_WISH`, `UNKNOWN_UNIVERSITY`, `INVALID_RANKS` ; 403 `NOT_ELIGIBLE` ; 409 `DEADLINE_PASSED` ; annule une validation antérieure | page « Mes vœux », fiche (WEB-10/12) |
+| GET | `/me/wishes/status` | étudiant | `WishCampaignStatus` | page « Mes vœux » (WEB-12, mock uniquement) |
+| POST | `/me/wishes/submit` | étudiant | `WishCampaignStatus` ; 422 `WISHES_INCOMPLETE` si ≠ 5 vœux | validation finale (WEB-12, mock uniquement) |
 | GET | `/me/assignment` | étudiant | `Assignment` ou `null` | — (prévu) |
 | GET | `/rulesets` | admin | `Ruleset[]` | — (prévu) |
 | GET | `/simulations` | admin | `Page<Simulation>` | — (prévu) |
@@ -162,6 +164,8 @@ sont dans `src/types/domain.ts`.
 - **Student** : `id`, `studentNumber`, `firstName`, `lastName`, `email`, `program`, `year`.
   Données personnelles : accès réservé à l'administration (à confirmer RGPD).
 - **Wish** : `id`, `studentId`, `universityId`, `rank` (1 = premier choix), `createdAt`, `updatedAt`.
+- **WishCampaignStatus** (WEB-12) : `maxWishes`, `requiredWishes`, `deadline | null`, `eligible`,
+  `ineligibilityReason | null`, `submittedAt | null` (null = brouillon non validé).
 - **Assignment** : `id`, `studentId`, `simulationId`, `universityId | null`, `wishRank | null`,
   `status` (`provisional` | `published` | `unassigned`), `explanation`.
 - **Ruleset** : `id`, `name`, `version`, `maxWishes`, `criteria[]` (`key`, `label`, `weight` 0–1),
@@ -183,6 +187,10 @@ sont dans `src/types/domain.ts`.
 7. `GET /me/assignment` sans affectation : `200 null` ou `404` ?
 8. Remplacement atomique des vœux (`PUT /me/wishes`) ou routes unitaires ; contrôle des doublons
    et de la date limite côté serveur.
+   **Bloquant WEB-12** : statut de campagne (`GET /me/wishes/status` : éligibilité, date limite,
+   validation) et validation finale (`POST /me/wishes/submit`, exactement 5 vœux) n'existent pas
+   côté serveur. Ils sont réalisés en mode mock uniquement ; l'adaptateur http est écrit mais
+   aucune intégration réelle n'a été testée.
 9. Champs exacts de `University` (langues, niveau requis, domaines, durée…) et source des données réelles.
    **WEB-09/10** : proposition au §5 ; route `/universities/filters` et sémantique de
    `englishLevelMax` à confirmer.
@@ -210,6 +218,8 @@ sont dans `src/types/domain.ts`.
 - La session simulée imite le cookie serveur dans `sessionStorage` (`epimobility.demo-session`) :
   identifiant fictif et échéance uniquement (30 min), jamais de mot de passe ni de jeton.
   Au démarrage réel (`bootstrap.ts`), les routes de données exigent cette session (401 sinon).
-- Les vœux enregistrés restent en mémoire jusqu'au rechargement de la page.
+- **Vœux (WEB-12)** : enregistrés dans `sessionStorage` (`epimobility.mock-wishes`), donc
+  conservés après un rafraîchissement (effacés à la fermeture de l'onglet). Le mock contrôle
+  maximum, doublons, rangs, éligibilité (`eligible`) et date limite (`wishesDeadline`).
 - Le mode mock implémente exactement le même contrat (`EpiMobilityApi`) que le client HTTP :
   les pages ne connaissent pas le mode utilisé.

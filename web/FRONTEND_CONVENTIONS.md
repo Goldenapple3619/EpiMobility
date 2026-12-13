@@ -102,6 +102,20 @@ Vue « Carte » du catalogue (`?vue=carte`), mêmes filtres que la liste. Code :
   1 000, elle s'affiche partiellement avec un avertissement. Un endpoint dédié (points légers)
   est proposé au Backend (`API_CONTRACTS.md` §6).
 
+## Vœux (WEB-12)
+
+- Page `/etudiant/voeux` : brouillon local de 0 à 5 vœux, enregistré à la demande
+  (`PUT /me/wishes`) ; validation finale (`POST /me/wishes/submit`) uniquement avec exactement
+  5 vœux distincts, après confirmation dans une fenêtre modale.
+- Réorganisation **sans glisser-déposer** : boutons « Monter », « Descendre », « Remplacer »,
+  « Retirer » (nom de la destination dans le libellé accessible). Après chaque action, le focus
+  reste sur un bouton du même vœu ou sur un élément voisin stable, jamais sur `<body>`, et une
+  zone `role="status"` annonce le résultat.
+- Les règles pures (limites, doublons) sont dans `features/wishes/wishDraft.ts` ; le serveur
+  reste l'autorité (erreurs 403/409/422 affichées, brouillon conservé en cas d'échec réseau).
+- Brouillon non enregistré : badge « Modifications non enregistrées » et avertissement natif
+  du navigateur avant de quitter la page.
+
 ## Bibliothèque de composants UI
 
 Les composants partagés sont dans `src/components/ui/` et s'importent depuis `@/components/ui`.

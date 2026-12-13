@@ -190,3 +190,21 @@ export type LoginCredentials = Readonly<{
   identifier: string
   password: string
 }>
+
+/**
+ * État de la campagne de vœux de l'étudiant connecté (WEB-12, À valider :
+ * `GET /me/wishes/status`). Le serveur reste l'autorité sur l'éligibilité et la date limite.
+ */
+export type WishCampaignStatus = Readonly<{
+  /** Nombre maximal de vœux dans un brouillon. */
+  maxWishes: number
+  /** Nombre exact de vœux exigé pour la validation finale. */
+  requiredWishes: number
+  /** Date limite de validation, `null` si non communiquée. */
+  deadline: IsoDateTime | null
+  eligible: boolean
+  /** Motif lisible d'inéligibilité, `null` si éligible. */
+  ineligibilityReason: string | null
+  /** Date de la dernière validation finale ; `null` = brouillon non validé. */
+  submittedAt: IsoDateTime | null
+}>
