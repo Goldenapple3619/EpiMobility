@@ -43,9 +43,17 @@ Les interfaces étudiant et administration consomment la même API REST que l'ap
 - Au changement de page, le focus est placé sur `<main id="main-content">`.
 - `RequireRole` n'affiche un espace qu'au rôle prévu ; un écran refusé n'est jamais monté.
   **Ce n'est pas une mesure de sécurité** : l'API doit authentifier et autoriser chaque requête.
-- La session actuelle est une **session de démonstration** (choix du profil sur `/connexion`),
-  disponible **uniquement en mode mock**. En mode `http` (production), aucun accès simulé n'est
-  possible ; elle sera remplacée par l'authentification fournie par l'API.
+- **Authentification (WEB-08)** : formulaire identifiant / mot de passe sur `/connexion`.
+  En mode mock, comptes fictifs (voir `API_CONTRACTS.md` §7). En mode `http`, aucun accès simulé
+  n'est possible et le formulaire reste masqué tant que le contrat backend n'est pas validé
+  (`HTTP_AUTH_CONTRACT_VALIDATED`).
+- `SessionProvider` relit le profil via `api.auth.me()` au chargement (`RequireRole` affiche
+  « Vérification de votre session… » en attendant), surveille l'échéance `sessionExpiresAt` et
+  fournit aux pages une API enveloppée : **toute réponse 401 d'une route de données termine la
+  session** et renvoie vers `/connexion` (message « Session expirée », retour à la page demandée,
+  paramètres d'URL compris).
+- Messages d'échec de connexion génériques (`features/auth/loginErrors.ts`) ; aucun jeton ni mot
+  de passe n'est stocké dans le navigateur.
 
 ### Prérequis d'hébergement (à coordonner avec le pôle Infrastructure)
 

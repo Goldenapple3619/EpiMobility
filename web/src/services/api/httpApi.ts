@@ -1,5 +1,6 @@
 import type {
   Assignment,
+  AuthUser,
   Page,
   Ruleset,
   Simulation,
@@ -15,6 +16,9 @@ import type { EpiMobilityApi } from './types'
  * Elles sont relatives à `VITE_API_BASE_URL` (par défaut `/api`).
  */
 export const endpoints = {
+  authLogin: '/auth/login',
+  authMe: '/auth/me',
+  authLogout: '/auth/logout',
   universities: '/universities',
   university: (id: string) => `/universities/${encodeURIComponent(id)}`,
   students: '/students',
@@ -28,6 +32,18 @@ export const endpoints = {
 export function createHttpApi(client: HttpClient): EpiMobilityApi {
   return {
     mode: 'http',
+    // PRÉPARATION uniquement : le mécanisme d'authentification n'est pas validé par le Backend.
+    // Tant que `HTTP_AUTH_CONTRACT_VALIDATED` vaut `false` (features/auth/session.ts),
+    // l'interface n'appelle pas ces routes en mode http. Aucun jeton n'est lu ni stocké :
+    // la session repose sur un cookie HttpOnly même origine (`credentials: 'same-origin'`).
+    auth: {
+      login: (credentials, { signal } = {}) =>
+        client.post<AuthUser>(endpoints.authLogin, credentials, { signal }),
+      me: ({ signal } = {}) => client.get<AuthUser>(endpoints.authMe, { signal }),
+      logout: async ({ signal } = {}) => {
+        await client.post<unknown>(endpoints.authLogout, undefined, { signal })
+      },
+    },
     universities: {
       list: (filters = {}, { signal } = {}) =>
         client.get<Page<University>>(endpoints.universities, { query: filters, signal }),
