@@ -126,7 +126,7 @@ sont dans `src/types/domain.ts`.
 | POST | `/auth/logout` | connecté | 204 ; invalide le cookie | déconnexion (mock uniquement) |
 | GET | `/universities` | étudiant, admin | `Page<University>` ; filtres `search`, `countryCode` | catalogue étudiant |
 | GET | `/universities/filters` | étudiant, admin | `UniversityFilterOptions` (continents, pays avec continent, langues présents) | filtres du catalogue (WEB-09) |
-| GET | `/universities/{id}` | étudiant, admin | `University` ou 404 | — (prévu) |
+| GET | `/universities/{id}` | étudiant, admin | `University` ou 404 | fiche détaillée (WEB-10) |
 | GET | `/students` | admin | `Page<Student>` ; filtre `search` | — (prévu) |
 | GET | `/me/wishes` | étudiant | `Wish[]` triés par `rank` | — (prévu) |
 | PUT | `/me/wishes` | étudiant | corps `{ "wishes": [{ "universityId", "rank" }] }` → `Wish[]` ; 422 si trop de vœux | — (prévu) |
@@ -134,6 +134,16 @@ sont dans `src/types/domain.ts`.
 | GET | `/rulesets` | admin | `Ruleset[]` | — (prévu) |
 | GET | `/simulations` | admin | `Page<Simulation>` | — (prévu) |
 | GET | `/simulations/{id}` | admin | `Simulation` ou 404 | — (prévu) |
+
+### Images, sources et logos (WEB-10)
+
+- Une image n'est affichée que si `src`, `alt`, `author`, `license` et `sourceUrl` (https) sont
+  tous fournis (`features/catalogue/imagePolicy.ts`) ; la légende cite auteur, licence et source.
+- `src` doit être un chemin servi par l'application (`/…`) : la CSP Nginx (`img-src 'self' data:`)
+  bloque toute image externe. Le Backend doit donc fournir des fichiers à héberger localement.
+- **Aucun logo d'université existante** n'est accepté, même sous licence libre.
+- Un établissement réel doit fournir au moins une source (`sources[]` ou `sourceUrl`) ; à défaut,
+  la fiche affiche un avertissement « Sources non communiquées ».
 
 ### Modèles (résumé)
 

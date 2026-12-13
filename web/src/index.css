@@ -4,6 +4,7 @@
 @import './styles/components.css';
 @import './styles/auth.css';
 @import './styles/catalogue.css';
+@import './styles/university.css';
 
 * {
   box-sizing: border-box;

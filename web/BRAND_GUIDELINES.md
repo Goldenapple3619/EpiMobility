@@ -48,6 +48,10 @@ L'icône du logo, la boussole de démonstration et les décors géométriques on
 
 Les futures photos de campus devront provenir de sources autorisant la réutilisation, avec attribution, licence, source et texte alternatif pertinents. Une liste de ces crédits sera maintenue dans la documentation du catalogue.
 
+**Fiches destinations (WEB-10) :** la règle est appliquée par le code (`imagePolicy.ts`) : sans
+texte alternatif, auteur, licence et source, l'image n'est pas affichée. Les logos d'universités
+existantes sont exclus. Le jeu de test actuel ne contient aucune image.
+
 La page actuelle sert à présenter la direction graphique ; elle ne prétend pas implémenter le catalogue, les vœux, l'administration ou l'affectation. Ces fonctionnalités font l'objet d'autres issues.
 
 **Mention obligatoire dans l'interface :** « Projet pédagogique : partenariats fictifs ».

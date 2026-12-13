@@ -13,6 +13,8 @@ export const paths = {
   student: {
     root: '/etudiant',
     catalogue: '/etudiant/catalogue',
+    /** Fiche détaillée (WEB-10) ; motif de route : `/etudiant/catalogue/:universityId`. */
+    university: (id: string) => `/etudiant/catalogue/${encodeURIComponent(id)}`,
     wishes: '/etudiant/voeux',
     assignment: '/etudiant/affectation',
   },
