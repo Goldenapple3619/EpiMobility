@@ -6,6 +6,7 @@ import type {
   Simulation,
   Student,
   University,
+  UniversityFilterOptions,
   Wish,
 } from '@/types/domain'
 import type { HttpClient } from '../http/httpClient'
@@ -20,6 +21,7 @@ export const endpoints = {
   authMe: '/auth/me',
   authLogout: '/auth/logout',
   universities: '/universities',
+  universityFilters: '/universities/filters',
   university: (id: string) => `/universities/${encodeURIComponent(id)}`,
   students: '/students',
   myWishes: '/me/wishes',
@@ -48,6 +50,8 @@ export function createHttpApi(client: HttpClient): EpiMobilityApi {
       list: (filters = {}, { signal } = {}) =>
         client.get<Page<University>>(endpoints.universities, { query: filters, signal }),
       get: (id, { signal } = {}) => client.get<University>(endpoints.university(id), { signal }),
+      filterOptions: ({ signal } = {}) =>
+        client.get<UniversityFilterOptions>(endpoints.universityFilters, { signal }),
     },
     students: {
       list: (params = {}, { signal } = {}) =>
