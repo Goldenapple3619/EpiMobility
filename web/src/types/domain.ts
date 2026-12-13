@@ -27,6 +27,62 @@ export type University = Readonly<{
   isFictional: boolean
   /** Source obligatoire pour toute donnée réelle ; `null` pour un établissement fictif. */
   sourceUrl: string | null
+  // --- Champs ajoutés par WEB-09/WEB-10 (À valider) : `null` ou liste vide = non renseigné. ---
+  continent: Continent | null
+  /** Niveau d'anglais minimal exigé (CECRL), `null` si non renseigné. */
+  englishLevel: CefrLevel | null
+  costOfLiving: CostOfLivingLevel | null
+  /** Budget mensuel indicatif en euros (logement compris), `null` si non renseigné. */
+  monthlyBudgetEur: Readonly<{ min: number; max: number }> | null
+  /** Coordonnées WGS 84 ; peuvent être absentes ou invalides côté données. */
+  coordinates: Coordinates | null
+  disciplines: readonly string[]
+  /** Conditions d'accès lisibles (prérequis, niveau d'études…). */
+  admissionRequirements: string | null
+  /** Durées de séjour proposées. */
+  durations: readonly StayDuration[]
+  /** Frais de scolarité pour l'étudiant en échange, texte libre (ex. « Exonération »). */
+  tuitionFees: string | null
+  /** Image illustrative ; affichée seulement si licence, auteur, source et alternative sont fournis. */
+  image: UniversityImage | null
+  /** Sources consultables des informations réelles ; vide pour un établissement fictif. */
+  sources: readonly InformationSource[]
+}>
+
+export type Continent = 'africa' | 'asia' | 'europe' | 'north-america' | 'south-america' | 'oceania'
+
+/** Niveaux du Cadre européen commun de référence pour les langues, par ordre croissant. */
+export const CEFR_LEVELS = ['A2', 'B1', 'B2', 'C1', 'C2'] as const
+export type CefrLevel = (typeof CEFR_LEVELS)[number]
+
+export type CostOfLivingLevel = 'low' | 'moderate' | 'high'
+
+export type StayDuration = 'semester' | 'year'
+
+export type Coordinates = Readonly<{ latitude: number; longitude: number }>
+
+export type UniversityImage = Readonly<{
+  src: string
+  alt: string
+  author: string
+  license: string
+  licenseUrl: string | null
+  sourceUrl: string
+}>
+
+export type InformationSource = Readonly<{
+  label: string
+  url: string
+  /** Date de consultation ISO 8601 (jour). */
+  consultedOn: string | null
+}>
+
+/** Options de filtre du catalogue, calculées par l'API (À valider : `GET /universities/filters`). */
+export type UniversityFilterOptions = Readonly<{
+  continents: readonly Continent[]
+  countries: readonly Readonly<{ code: CountryCode; name: string; continent: Continent | null }>[]
+  /** Codes ISO 639-1 présents dans le catalogue. */
+  languages: readonly string[]
 }>
 
 export type Student = Readonly<{

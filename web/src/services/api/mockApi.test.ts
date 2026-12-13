@@ -6,7 +6,8 @@ describe('mockApi', () => {
 
   it('pagine et recherche sans tenir compte des accents ni de la casse', async () => {
     const first = await api.universities.list({ page: 1, pageSize: 5 })
-    expect(first).toMatchObject({ page: 1, pageSize: 5, totalItems: 7, totalPages: 2 })
+    // WEB-09 : jeu de test porté de 7 à 100 établissements fictifs.
+    expect(first).toMatchObject({ page: 1, pageSize: 5, totalItems: 100, totalPages: 20 })
     expect(first.items).toHaveLength(5)
 
     const search = await api.universities.list({ search: 'KAIRA' })
