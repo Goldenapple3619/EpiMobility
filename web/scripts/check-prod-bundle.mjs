@@ -9,6 +9,8 @@ const forbidden = [
   { label: 'identifiants des étudiants fictifs', pattern: /stu-demo-\d+/ },
   { label: 'adresses e-mail fictives', pattern: /@example\.org/ },
   { label: 'implémentation mock (createMockApi)', pattern: /Règles de démonstration/ },
+  { label: 'identifiants des comptes de démonstration', pattern: /etudiant\.demo|admin\.demo/ },
+  { label: 'mots de passe de démonstration', pattern: /demo-(etudiant|admin)-2026/ },
 ]
 
 let files

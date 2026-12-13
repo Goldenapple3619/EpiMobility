@@ -2,6 +2,7 @@
 @import './styles/brand.css';
 @import './styles/layout.css';
 @import './styles/components.css';
+@import './styles/auth.css';
 
 * {
   box-sizing: border-box;

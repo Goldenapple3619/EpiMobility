@@ -8,7 +8,12 @@ export type BootstrapResult =
 /** Lit la configuration et crée l'API ; une configuration invalide ne démarre jamais en silence. */
 export async function bootstrap(): Promise<BootstrapResult> {
   try {
-    return { ok: true, api: await createApi(readApiConfig()) }
+    // En mode mock, les routes de données exigent une session simulée valide (401 sinon),
+    // comme l'API attendue : l'expiration de session est ainsi testable dans le navigateur.
+    return {
+      ok: true,
+      api: await createApi(readApiConfig(), { mock: { requireSession: true } }),
+    }
   } catch (error) {
     return { ok: false, message: error instanceof Error ? error.message : String(error) }
   }

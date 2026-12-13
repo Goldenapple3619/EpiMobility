@@ -41,14 +41,20 @@ export function SessionStatus() {
     restoreFocusAfterSignOut.current = true
     // Quitter d'abord l'espace protégé : sinon la garde redirigerait vers la connexion.
     await navigate(paths.home)
-    signOut()
+    await signOut()
   }
 
   return (
     <div className="session-status">
       <p className="session-status__label">
-        <span className="visually-hidden">Session de démonstration :</span>{' '}
-        <span aria-hidden="true">Démo · </span>
+        {demoEnabled ? (
+          <>
+            <span className="visually-hidden">Session de démonstration :</span>{' '}
+            <span aria-hidden="true">Démo · </span>
+          </>
+        ) : (
+          <span className="visually-hidden">Connecté :</span>
+        )}
         {roleLabels[session.role]}
       </p>
       <Button variant="secondary" size="sm" onClick={handleSignOut}>
