@@ -1,6 +1,8 @@
 import { useRef } from 'react'
-import { useSearchParams } from 'react-router'
-import { Alert, Button, EmptyState, ErrorState, LoadingState } from '@/components/ui'
+import { useLocation, useSearchParams } from 'react-router'
+import { paths } from '@/app/paths'
+import { Alert, Button, ButtonLink, EmptyState, ErrorState, LoadingState } from '@/components/ui'
+import { catalogueReturnState } from '@/features/catalogue/catalogueReturn'
 import { CatalogueFilters } from '@/features/catalogue/CatalogueFilters'
 import {
   EMPTY_CRITERIA,
@@ -28,6 +30,7 @@ function resultSummary(total: number, criteria: CatalogueCriteria): string {
 
 export function CataloguePage() {
   const api = useApi()
+  const location = useLocation()
   const [searchParams, setSearchParams] = useSearchParams()
   const criteria = readCriteria(searchParams)
   const page = readPage(searchParams)
@@ -102,7 +105,20 @@ export function CataloguePage() {
       <ul className="university-grid">
         {result.items.map((university) => (
           <li key={university.id}>
-            <UniversityCard university={university} />
+            <UniversityCard
+              university={university}
+              action={
+                <ButtonLink
+                  to={paths.student.university(university.id)}
+                  state={catalogueReturnState(location.search)}
+                  variant="secondary"
+                  size="sm"
+                >
+                  {/* Espace hors du <span> : sinon il disparaît du nom accessible calculé. */}
+                  Voir la fiche <span className="visually-hidden">de {university.name}</span>
+                </ButtonLink>
+              }
+            />
           </li>
         ))}
       </ul>

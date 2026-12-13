@@ -2,9 +2,15 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { isAbortError, isApiError } from '@/services/http/ApiError'
 
 export type AsyncResource<T> =
-  | Readonly<{ status: 'loading'; data: null; error: null }>
-  | Readonly<{ status: 'success'; data: T; error: null }>
-  | Readonly<{ status: 'error'; data: null; error: string }>
+  | Readonly<{ status: 'loading'; data: null; error: null; errorStatus?: undefined }>
+  | Readonly<{ status: 'success'; data: T; error: null; errorStatus?: undefined }>
+  | Readonly<{
+      status: 'error'
+      data: null
+      error: string
+      /** Statut HTTP de l'échec (ex. 404), `null` pour une erreur réseau ou inattendue. */
+      errorStatus: number | null
+    }>
 
 type ResourceResult<T> = AsyncResource<T> & Readonly<{ retry: () => void }>
 
@@ -50,6 +56,7 @@ export function useAsyncResource<T>(
             status: 'error',
             data: null,
             error: isApiError(error) ? error.message : GENERIC_ERROR,
+            errorStatus: isApiError(error) ? error.status : null,
           },
         })
       },

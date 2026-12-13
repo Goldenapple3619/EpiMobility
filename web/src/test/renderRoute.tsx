@@ -1,7 +1,7 @@
 import { StrictMode } from 'react'
 import { render } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { createMemoryRouter, RouterProvider } from 'react-router'
+import { createMemoryRouter, RouterProvider, type InitialEntry } from 'react-router'
 import { routes } from '@/app/routes'
 import { ToastProvider } from '@/components/ui'
 import { SessionProvider } from '@/features/auth/SessionProvider'
@@ -19,7 +19,8 @@ type RenderRouteOptions = Readonly<{
 
 /** Monte l'application complète sur une URL donnée, avec une session de démonstration. */
 export function renderRoute(
-  url: string,
+  /** URL, ou entrée d'historique avec état (ex. retour au catalogue après rechargement). */
+  url: InitialEntry,
   { role, api = createMockApi({ latencyMs: 0 }) }: RenderRouteOptions = {},
 ) {
   const router = createMemoryRouter(routes, { initialEntries: [url] })
