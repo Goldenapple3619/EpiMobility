@@ -1,0 +1,168 @@
+/* WEB-10 — Fiche détaillée d'une destination et action « Ajouter à mes vœux » */
+
+.detail__back {
+  margin: 0 0 var(--space-4);
+}
+
+.detail__header {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-2);
+  margin-bottom: var(--space-6);
+}
+
+.detail__header h1 {
+  margin: 0;
+}
+
+.detail__location {
+  margin: 0;
+  color: var(--color-muted);
+  font-size: 1.1rem;
+  font-weight: 600;
+}
+
+.detail__layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(16rem, 22rem);
+  gap: var(--space-8);
+  align-items: start;
+  margin-top: var(--space-6);
+}
+
+@media (max-width: 900px) {
+  .detail__layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  /* Sur mobile, l'action principale reste accessible tôt dans la page. */
+  .detail__aside {
+    order: -1;
+  }
+}
+
+.detail__main > section {
+  padding: var(--space-6);
+  border: 1px solid var(--color-outline);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+}
+
+.detail__main > section + section {
+  margin-top: var(--space-4);
+}
+
+.detail__main h2,
+.detail__aside h2 {
+  margin: 0 0 var(--space-3);
+  font-size: 1.2rem;
+}
+
+.detail__main p {
+  margin: 0;
+}
+
+.detail__facts {
+  display: grid;
+  gap: var(--space-3);
+  margin: 0;
+}
+
+.detail__fact {
+  display: grid;
+  grid-template-columns: minmax(9rem, 35%) 1fr;
+  gap: var(--space-3);
+}
+
+@media (max-width: 520px) {
+  .detail__fact {
+    grid-template-columns: 1fr;
+    gap: 0;
+  }
+}
+
+.detail__fact dt {
+  color: var(--color-muted);
+  font-weight: 600;
+}
+
+.detail__fact dd {
+  margin: 0;
+}
+
+.detail__missing {
+  color: var(--color-muted);
+  font-style: italic;
+}
+
+.detail__tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.detail__tags li {
+  padding: var(--space-1) var(--space-3);
+  border-radius: var(--radius-pill);
+  background: var(--color-surface-muted);
+  color: var(--color-ink);
+  font-weight: 600;
+}
+
+.detail__sources {
+  margin: 0;
+  padding-inline-start: var(--space-6);
+}
+
+.detail__aside {
+  position: sticky;
+  top: var(--space-4);
+  padding: var(--space-6);
+  border: 1px solid var(--color-outline);
+  border-top: 4px solid var(--color-accent);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+}
+
+.university-image {
+  margin: 0 0 var(--space-6);
+}
+
+.university-image img {
+  display: block;
+  width: 100%;
+  max-height: 24rem;
+  border-radius: var(--radius-md);
+  object-fit: cover;
+}
+
+.university-image figcaption {
+  margin-top: var(--space-2);
+  color: var(--color-muted);
+  font-size: 0.9rem;
+}
+
+.wish-action {
+  display: grid;
+  gap: var(--space-3);
+  justify-items: start;
+}
+
+.wish-action__status,
+.wish-action__hint {
+  margin: 0;
+}
+
+.wish-action__hint {
+  color: var(--color-muted);
+  font-size: 0.9rem;
+}
+
+.wish-action__status:focus-visible {
+  outline: 3px solid var(--color-primary);
+  outline-offset: 2px;
+}
