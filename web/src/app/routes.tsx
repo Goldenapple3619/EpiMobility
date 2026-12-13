@@ -14,6 +14,7 @@ import { NotFoundPage } from '@/pages/NotFoundPage'
 import { PlaceholderPage } from '@/pages/PlaceholderPage'
 import { RouteErrorPage } from '@/pages/RouteErrorPage'
 import { CataloguePage } from '@/pages/student/CataloguePage'
+import { UniversityDetailPage } from '@/pages/student/UniversityDetailPage'
 import type { RouteHandle } from '@/types/navigation'
 import { paths } from './paths'
 
@@ -70,8 +71,19 @@ export const routes: RouteObject[] = [
               },
               {
                 path: paths.student.catalogue,
-                handle: handle({ title: 'Catalogue des destinations', crumb: 'Catalogue' }),
-                element: <CataloguePage />,
+                handle: handle({ crumb: 'Catalogue' }),
+                children: [
+                  {
+                    index: true,
+                    handle: handle({ title: 'Catalogue des destinations' }),
+                    element: <CataloguePage />,
+                  },
+                  {
+                    path: ':universityId',
+                    handle: handle({ title: 'Fiche destination', crumb: 'Fiche destination' }),
+                    element: <UniversityDetailPage />,
+                  },
+                ],
               },
               {
                 path: paths.student.wishes,
