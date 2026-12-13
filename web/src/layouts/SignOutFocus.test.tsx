@@ -28,6 +28,7 @@ describe('Déconnexion : le focus ne retombe jamais sur <body>', () => {
     const pageButton = signOut.find((button) => screen.getByRole('main').contains(button))!
     pageButton.focus()
     await user.keyboard('{Enter}')
-    await waitFor(() => expect(screen.getByRole('radio', { name: 'Étudiant' })).toHaveFocus())
+    // WEB-08 : le formulaire réapparu commence par le champ « Identifiant » (ex-bouton radio).
+    await waitFor(() => expect(screen.getByRole('textbox', { name: /Identifiant/ })).toHaveFocus())
   })
 })

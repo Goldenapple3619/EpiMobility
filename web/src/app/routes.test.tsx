@@ -1,5 +1,6 @@
 import { screen, waitFor, within } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
+import { demoCredentials, submitLogin } from '@/test/login'
 import { renderRoute } from '@/test/renderRoute'
 import { paths } from './paths'
 import { routerBasename } from './routes'
@@ -62,10 +63,13 @@ describe('navigation active', () => {
 })
 
 describe('protection des espaces selon le rôle', () => {
-  it('redirige un visiteur non connecté vers la connexion', () => {
+  it('redirige un visiteur non connecté vers la connexion', async () => {
+    // WEB-08 : le profil est récupéré via l'API (auth.me) avant toute décision : asynchrone.
     const { router } = renderRoute(paths.admin.universities)
-    expect(router.state.location.pathname).toBe(paths.login)
-    expect(screen.getByRole('heading', { name: 'Connexion de démonstration' })).toBeInTheDocument()
+    await waitFor(() => expect(router.state.location.pathname).toBe(paths.login))
+    expect(
+      await screen.findByRole('heading', { name: 'Connexion de démonstration' }),
+    ).toBeInTheDocument()
   })
 
   it('refuse l’administration à un étudiant sans monter le contenu protégé', () => {
@@ -92,17 +96,19 @@ describe('protection des espaces selon le rôle', () => {
 
   it('ramène vers la page demandée après la connexion de démonstration', async () => {
     const { router, user } = renderRoute(paths.student.wishes)
-    await user.click(screen.getByRole('radio', { name: 'Étudiant' }))
-    await user.click(screen.getByRole('button', { name: 'Ouvrir la session de démonstration' }))
-    expect(router.state.location.pathname).toBe(paths.student.wishes)
-    expect(window.sessionStorage.getItem('epimobility.demo-session')).toBe('student')
+    await submitLogin(user, demoCredentials.student)
+    await waitFor(() => expect(router.state.location.pathname).toBe(paths.student.wishes))
+    // WEB-08 : la session simulée ne contient ni mot de passe ni jeton ; localStorage reste vide.
+    const stored = window.sessionStorage.getItem('epimobility.demo-session') ?? ''
+    expect(stored).toContain('stu-demo-01')
+    expect(stored).not.toContain(demoCredentials.student.password)
+    expect(window.localStorage.length).toBe(0)
   })
 
   it('n’utilise pas une redirection incompatible avec le rôle choisi', async () => {
     const { router, user } = renderRoute(paths.admin.root)
-    await user.click(screen.getByRole('radio', { name: 'Étudiant' }))
-    await user.click(screen.getByRole('button', { name: 'Ouvrir la session de démonstration' }))
-    expect(router.state.location.pathname).toBe(paths.student.root)
+    await submitLogin(user, demoCredentials.student)
+    await waitFor(() => expect(router.state.location.pathname).toBe(paths.student.root))
   })
 
   it('ferme la session et revient à l’accueil', async () => {

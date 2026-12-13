@@ -1,9 +1,20 @@
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react'
 import { useLocation, useNavigate } from 'react-router'
 import { paths } from '@/app/paths'
-import { Alert, Button, ButtonLink, RadioGroup } from '@/components/ui'
+import {
+  Alert,
+  Button,
+  ButtonLink,
+  Checkbox,
+  ErrorSummary,
+  TextField,
+  type FormErrorEntry,
+} from '@/components/ui'
+import { loginErrorMessage } from '@/features/auth/loginErrors'
 import { roleLabels, type Role } from '@/features/auth/session'
 import { useSession } from '@/features/auth/useSession'
+import { validationMessages, isBlank } from '@/lib/validation'
+import { useApi } from '@/services/api/useApi'
 
 const homeByRole: Readonly<Record<Role, string>> = {
   student: paths.student.root,
@@ -23,7 +34,10 @@ function isTargetAllowed(target: string, role: Role): boolean {
   return true
 }
 
-const ROLE_ID_PREFIX = 'login-role'
+const IDENTIFIER_ID = 'login-identifier'
+const PASSWORD_ID = 'login-password'
+const IDENTIFIER_LABEL = 'Identifiant'
+const PASSWORD_LABEL = 'Mot de passe'
 
 /** Mode `http` : aucune connexion simulée, les espaces protégés restent inaccessibles. */
 function LoginUnavailable() {
@@ -50,55 +64,122 @@ function LoginUnavailable() {
 }
 
 export function LoginPage() {
-  const { demoEnabled } = useSession()
-  return demoEnabled ? <DemoLogin /> : <LoginUnavailable />
+  const { loginAvailable } = useSession()
+  return loginAvailable ? <CredentialsLogin /> : <LoginUnavailable />
 }
 
-function DemoLogin() {
-  const { session, signIn, signOut } = useSession()
+/** Comptes fictifs affichés en mode mock uniquement (fournis par l'API mock). */
+function DemoAccounts() {
+  const accounts = useApi().demo?.accounts ?? []
+  if (accounts.length === 0) return null
+  return (
+    <section className="login-demo" aria-labelledby="login-demo-title">
+      <h2 id="login-demo-title" className="login-demo__title">
+        Comptes de démonstration
+      </h2>
+      <ul className="login-demo__list">
+        {accounts.map((account) => (
+          <li key={account.identifier}>
+            <strong>{account.label}</strong> : identifiant <code>{account.identifier}</code>, mot de
+            passe <code>{account.password}</code>
+          </li>
+        ))}
+      </ul>
+    </section>
+  )
+}
+
+type FieldErrors = Partial<Record<'identifier' | 'password', string>>
+
+function CredentialsLogin() {
+  const { demoEnabled, session, expired, signIn, signOut } = useSession()
   const navigate = useNavigate()
   const location = useLocation()
-  const [role, setRole] = useState<Role>('student')
   const noticeId = useId()
   const redirectTarget = readRedirectTarget(location.state)
+
+  const [identifier, setIdentifier] = useState('')
+  const [password, setPassword] = useState('')
+  const [showPassword, setShowPassword] = useState(false)
+  const [fieldErrors, setFieldErrors] = useState<FieldErrors>({})
+  const [summary, setSummary] = useState<readonly FormErrorEntry[]>([])
+  const [submitError, setSubmitError] = useState<string | null>(null)
+  const [isSubmitting, setIsSubmitting] = useState(false)
+
   // « Se déconnecter » disparaît avec la session : le focus passe au formulaire qui le remplace.
   const focusFormAfterSignOut = useRef(false)
-
   useEffect(() => {
     if (!session && focusFormAfterSignOut.current) {
       focusFormAfterSignOut.current = false
-      document.getElementById(`${ROLE_ID_PREFIX}-${role}`)?.focus()
+      document.getElementById(IDENTIFIER_ID)?.focus()
     }
-  }, [session, role])
+  }, [session])
 
   function handleSignOut() {
     focusFormAfterSignOut.current = true
-    signOut()
+    void signOut()
   }
 
-  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+  function validate(): FieldErrors {
+    const errors: FieldErrors = {}
+    if (isBlank(identifier)) errors.identifier = validationMessages.required(IDENTIFIER_LABEL)
+    if (password.length === 0) errors.password = validationMessages.required(PASSWORD_LABEL)
+    return errors
+  }
+
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    signIn(role)
-    const target =
-      redirectTarget && isTargetAllowed(redirectTarget, role) ? redirectTarget : homeByRole[role]
-    navigate(target, { replace: true })
+    if (isSubmitting) return
+    const errors = validate()
+    setFieldErrors(errors)
+    setSubmitError(null)
+    const entries: FormErrorEntry[] = []
+    if (errors.identifier) entries.push({ fieldId: IDENTIFIER_ID, message: errors.identifier })
+    if (errors.password) entries.push({ fieldId: PASSWORD_ID, message: errors.password })
+    setSummary(entries)
+    if (entries.length > 0) return
+
+    setIsSubmitting(true)
+    try {
+      const opened = await signIn({ identifier: identifier.trim(), password })
+      const target =
+        redirectTarget && isTargetAllowed(redirectTarget, opened.role)
+          ? redirectTarget
+          : homeByRole[opened.role]
+      await navigate(target, { replace: true })
+    } catch (error) {
+      // Message générique : ne révèle pas si l'identifiant existe.
+      setSubmitError(loginErrorMessage(error))
+      setPassword('')
+      setIsSubmitting(false)
+      document.getElementById(PASSWORD_ID)?.focus()
+    }
   }
 
   return (
     <section className="section page-section" aria-labelledby="login-title">
       <div className="container page-section__narrow">
         <span className="eyebrow">Accès aux espaces</span>
-        <h1 id="login-title">Connexion de démonstration</h1>
+        <h1 id="login-title">{demoEnabled ? 'Connexion de démonstration' : 'Connexion'}</h1>
 
-        <div id={noticeId} className="login-notice">
-          <Alert tone="warning" title="Aucune authentification réelle">
-            Ce choix de profil sert uniquement à parcourir les interfaces pendant le développement.
-            Il ne donne accès à aucune donnée : l’authentification et le contrôle des droits seront
-            assurés par l’API (mécanisme à définir avec le pôle Backend).
+        {demoEnabled ? (
+          <div id={noticeId} className="login-notice">
+            <Alert tone="warning" title="Aucune authentification réelle">
+              Les comptes ci-dessous sont fictifs et servent uniquement à parcourir les interfaces
+              pendant le développement. L’authentification et le contrôle des droits seront assurés
+              par l’API (mécanisme à valider avec le pôle Backend).
+            </Alert>
+            <DemoAccounts />
+          </div>
+        ) : null}
+
+        {expired && !session ? (
+          <Alert tone="warning" title="Session expirée" live>
+            Votre session a expiré. Reconnectez-vous pour continuer.
           </Alert>
-        </div>
+        ) : null}
 
-        {redirectTarget ? (
+        {redirectTarget && !session ? (
           <Alert tone="info" live>
             Connectez-vous avec un profil autorisé pour accéder à cette page.
           </Alert>
@@ -107,7 +188,7 @@ function DemoLogin() {
         {session ? (
           <div className="login-current">
             <p>
-              Session de démonstration active : <strong>{roleLabels[session.role]}</strong>.
+              Session active : <strong>{session.displayName}</strong> ({roleLabels[session.role]}).
             </p>
             <p className="login-current__actions">
               <ButtonLink to={homeByRole[session.role]}>Ouvrir mon espace</ButtonLink>
@@ -117,19 +198,49 @@ function DemoLogin() {
             </p>
           </div>
         ) : (
-          <form className="login-form" onSubmit={handleSubmit} aria-describedby={noticeId}>
-            <RadioGroup
-              legend="Choisissez un profil de démonstration"
-              name="role"
-              idPrefix={ROLE_ID_PREFIX}
-              value={role}
-              onChange={setRole}
-              options={(Object.keys(roleLabels) as Role[]).map((value) => ({
-                value,
-                label: roleLabels[value],
-              }))}
+          <form
+            className="login-form"
+            onSubmit={handleSubmit}
+            aria-describedby={demoEnabled ? noticeId : undefined}
+            noValidate
+          >
+            <ErrorSummary errors={summary} />
+            {submitError ? (
+              <Alert tone="danger" title="Connexion refusée" live>
+                {submitError}
+              </Alert>
+            ) : null}
+            <TextField
+              id={IDENTIFIER_ID}
+              label={IDENTIFIER_LABEL}
+              name="username"
+              autoComplete="username"
+              autoCapitalize="none"
+              spellCheck={false}
+              required
+              value={identifier}
+              error={fieldErrors.identifier}
+              onChange={(event) => setIdentifier(event.target.value)}
             />
-            <Button type="submit">Ouvrir la session de démonstration</Button>
+            <TextField
+              id={PASSWORD_ID}
+              label={PASSWORD_LABEL}
+              name="password"
+              type={showPassword ? 'text' : 'password'}
+              autoComplete="current-password"
+              required
+              value={password}
+              error={fieldErrors.password}
+              onChange={(event) => setPassword(event.target.value)}
+            />
+            <Checkbox
+              label="Afficher le mot de passe"
+              checked={showPassword}
+              onChange={(event) => setShowPassword(event.target.checked)}
+            />
+            <Button type="submit" isLoading={isSubmitting} loadingLabel="Connexion en cours…">
+              Se connecter
+            </Button>
           </form>
         )}
       </div>
