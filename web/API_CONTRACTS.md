@@ -189,6 +189,10 @@ sont dans `src/types/domain.ts`.
 10. Champs du `Student` réellement nécessaires (minimisation des données personnelles).
 11. Structure des critères d'un `Ruleset` et déclenchement d'une `Simulation` (POST asynchrone ?).
 12. Versionnement de l'API (`/api/v1` ?).
+13. **Carte (WEB-11)** : la carte lit `GET /universities` par pages de 100 (toutes les pages
+    filtrées). Proposition : `GET /universities/map-points` (mêmes filtres) renvoyant
+    `{ id, name, city, countryName, coordinates }[]` sans pagination, pour réduire le volume.
+    Les coordonnées doivent être en WGS 84 (latitude ±90, longitude ±180).
 
 ## 7. Mode mock
 

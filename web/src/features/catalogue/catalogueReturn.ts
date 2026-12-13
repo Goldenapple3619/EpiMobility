@@ -1,5 +1,5 @@
 import { paths } from '@/app/paths'
-import { readCriteria, readPage, writeCriteria } from './catalogueParams'
+import { readCriteria, readPage, readView, writeCriteria } from './catalogueParams'
 
 /** État d'historique transmis du catalogue vers une fiche (conservé au rechargement). */
 export type CatalogueReturnState = Readonly<{ catalogueSearch: string }>
@@ -19,6 +19,6 @@ export function catalogueReturnUrl(state: unknown): string {
   const { catalogueSearch } = state
   if (typeof catalogueSearch !== 'string') return paths.student.catalogue
   const params = new URLSearchParams(catalogueSearch)
-  const query = writeCriteria(readCriteria(params), readPage(params)).toString()
+  const query = writeCriteria(readCriteria(params), readPage(params), readView(params)).toString()
   return query ? `${paths.student.catalogue}?${query}` : paths.student.catalogue
 }

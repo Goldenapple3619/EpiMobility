@@ -1,0 +1,138 @@
+/* WEB-11 — Carte interactive (SVG local, sans style en ligne) et bascule Liste / Carte */
+
+.view-toggle {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin: var(--space-2) 0 var(--space-4);
+}
+
+.catalogue-map {
+  display: grid;
+  gap: var(--space-4);
+}
+
+.catalogue-map__skip {
+  justify-self: start;
+  position: absolute;
+  left: -10000px;
+}
+
+.catalogue-map__skip:focus {
+  position: static;
+  padding: var(--space-2) var(--space-4);
+  border-radius: var(--radius-sm);
+  background: var(--color-ink);
+  color: var(--color-surface);
+}
+
+.world-map {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.world-map__controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.world-map__zoom {
+  color: var(--color-muted);
+  font-size: 0.9rem;
+}
+
+.world-map__svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 960 / 500;
+  border: 1px solid var(--color-outline);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  cursor: grab;
+  touch-action: none;
+}
+
+.world-map__svg--dragging {
+  cursor: grabbing;
+}
+
+.world-map__svg:focus-visible {
+  outline: 3px solid var(--color-primary);
+  outline-offset: 3px;
+}
+
+.world-map__sphere {
+  fill: #e4eff0;
+}
+
+.world-map__land {
+  fill: #c9d9d4;
+  stroke: #8fa9a3;
+  stroke-width: 0.4;
+  vector-effect: non-scaling-stroke;
+}
+
+/* Marqueurs : contour sombre (contraste ≥ 3:1 sur la mer et les terres, WCAG 1.4.11). */
+.world-map__marker circle {
+  fill: var(--color-accent);
+  stroke: var(--color-ink);
+  stroke-width: 1.5;
+  vector-effect: non-scaling-stroke;
+  cursor: pointer;
+}
+
+.world-map__marker:hover circle,
+.world-map__marker--active circle {
+  fill: var(--color-primary);
+}
+
+.world-map__marker:focus {
+  outline: none;
+}
+
+.world-map__marker:focus-visible circle {
+  fill: var(--color-primary);
+  stroke: var(--color-ink);
+  stroke-width: 4;
+}
+
+.catalogue-map__legend {
+  margin: 0;
+  color: var(--color-muted);
+  font-size: 0.9rem;
+}
+
+.catalogue-map__list h3 {
+  margin: 0 0 var(--space-3);
+  font-size: 1.1rem;
+}
+
+.catalogue-map__list ol {
+  margin: 0;
+  padding-inline-start: var(--space-8);
+  columns: 2 22rem;
+  column-gap: var(--space-8);
+}
+
+.catalogue-map__list ol:focus-visible {
+  outline: 3px solid var(--color-primary);
+  outline-offset: 4px;
+}
+
+.catalogue-map__list li {
+  break-inside: avoid;
+  padding: var(--space-1) 0;
+}
+
+.catalogue-map__list li.is-highlighted {
+  border-radius: 4px;
+  background: var(--color-surface-muted);
+}
+
+.catalogue-map__place,
+.catalogue-map__no-position {
+  color: var(--color-muted);
+}

@@ -13,7 +13,15 @@ export const catalogueParamNames = {
   englishLevelMax: 'anglais',
   costOfLiving: 'cout',
   page: 'page',
+  view: 'vue',
 } as const
+
+/** Mode d'affichage du catalogue (WEB-11) : grille paginée ou carte. */
+export type CatalogueView = 'list' | 'map'
+
+export function readView(params: URLSearchParams): CatalogueView {
+  return params.get(catalogueParamNames.view) === 'carte' ? 'map' : 'list'
+}
 
 export type CatalogueCriteria = Readonly<{
   search: string
@@ -68,7 +76,11 @@ export function readPage(params: URLSearchParams): number {
 }
 
 /** Paramètres d'URL ordonnés ; les critères vides et la page 1 sont omis. */
-export function writeCriteria(criteria: CatalogueCriteria, page = 1): URLSearchParams {
+export function writeCriteria(
+  criteria: CatalogueCriteria,
+  page = 1,
+  view: CatalogueView = 'list',
+): URLSearchParams {
   const params = new URLSearchParams()
   if (criteria.search) params.set(catalogueParamNames.search, criteria.search)
   if (criteria.continent) params.set(catalogueParamNames.continent, criteria.continent)
@@ -78,6 +90,7 @@ export function writeCriteria(criteria: CatalogueCriteria, page = 1): URLSearchP
     params.set(catalogueParamNames.englishLevelMax, criteria.englishLevelMax)
   if (criteria.costOfLiving) params.set(catalogueParamNames.costOfLiving, criteria.costOfLiving)
   if (page > 1) params.set(catalogueParamNames.page, String(page))
+  if (view === 'map') params.set(catalogueParamNames.view, 'carte')
   return params
 }
 
