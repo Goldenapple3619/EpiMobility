@@ -7,6 +7,7 @@ import type { NavigationItem } from '@/types/navigation'
 import { Breadcrumb } from './Breadcrumb'
 import { footerNavigation } from './navigation'
 import { MockModeBanner } from './MockModeBanner'
+import { ServerLogoutNotice } from './ServerLogoutNotice'
 import { SessionStatus } from './SessionStatus'
 import { MAIN_CONTENT_ID, SkipLink } from './SkipLink'
 import { useDocumentTitle } from './useDocumentTitle'
@@ -64,6 +65,7 @@ export function AppShell({
       </header>
 
       <main id={MAIN_CONTENT_ID} tabIndex={-1} className="site-main">
+        <ServerLogoutNotice />
         {showBreadcrumb ? (
           <div className="container">
             <Breadcrumb />

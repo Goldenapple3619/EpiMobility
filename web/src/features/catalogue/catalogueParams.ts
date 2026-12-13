@@ -1,5 +1,11 @@
 import type { UniversityFilters } from '@/services/api/types'
-import { CEFR_LEVELS, type CefrLevel, type Continent, type CostOfLivingLevel } from '@/types/domain'
+import {
+  CEFR_LEVELS,
+  type CefrLevel,
+  type Continent,
+  type CostOfLivingLevel,
+  type UniversityFilterOptions,
+} from '@/types/domain'
 import { continentLabels, costOfLivingLabels } from './labels'
 
 export const CATALOGUE_PAGE_SIZE = 12
@@ -41,12 +47,19 @@ export const EMPTY_CRITERIA: CatalogueCriteria = {
   costOfLiving: null,
 }
 
+/** Longueur maximale retenue pour la recherche lue dans l'URL. */
+export const MAX_SEARCH_LENGTH = 100
+/** Numéro de page maximal accepté depuis l'URL (au-delà : page 1). */
+export const MAX_PAGE = 10_000
+
+// `Object.hasOwn` et non l'opérateur `in` : celui-ci accepte les propriétés héritées
+// (`constructor`, `toString`, `__proto__`…) qu'une URL modifiée à la main peut contenir.
 function isContinent(value: string | null): value is Continent {
-  return value !== null && value in continentLabels
+  return value !== null && Object.hasOwn(continentLabels, value)
 }
 
 function isCost(value: string | null): value is CostOfLivingLevel {
-  return value !== null && value in costOfLivingLabels
+  return value !== null && Object.hasOwn(costOfLivingLabels, value)
 }
 
 function isCefr(value: string | null): value is CefrLevel {
@@ -61,7 +74,10 @@ export function readCriteria(params: URLSearchParams): CatalogueCriteria {
   const country = params.get(catalogueParamNames.countryCode)?.trim().toUpperCase() ?? ''
   const language = params.get(catalogueParamNames.language)?.trim().toLowerCase() ?? ''
   return {
-    search: params.get(catalogueParamNames.search)?.trim() ?? '',
+    search: (params.get(catalogueParamNames.search) ?? '')
+      .trim()
+      .slice(0, MAX_SEARCH_LENGTH)
+      .trim(),
     continent: isContinent(continent) ? continent : null,
     countryCode: /^[A-Z]{2}$/.test(country) ? country : null,
     language: /^[a-z]{2,3}$/.test(language) ? language : null,
@@ -70,9 +86,37 @@ export function readCriteria(params: URLSearchParams): CatalogueCriteria {
   }
 }
 
+/** Entier décimal strict (pas d'exposant, d'hexadécimal, d'espace ni de signe), borné. */
+/**
+ * Pays et langue ne sont contrôlés que sur leur format à la lecture de l'URL (les listes
+ * viennent de l'API). Dès que les options sont chargées, un code bien formé mais inconnu
+ * (`pays=ZZ`) est ignoré, pour que les filtres affichés et appliqués restent cohérents.
+ */
+export function restrictToOptions(
+  criteria: CatalogueCriteria,
+  options: UniversityFilterOptions | null,
+): CatalogueCriteria {
+  if (!options) return criteria
+  const countryKnown = options.countries.some((country) => country.code === criteria.countryCode)
+  const languageKnown = options.languages.includes(criteria.language ?? '')
+  if (
+    (criteria.countryCode === null || countryKnown) &&
+    (criteria.language === null || languageKnown)
+  ) {
+    return criteria
+  }
+  return {
+    ...criteria,
+    countryCode: countryKnown ? criteria.countryCode : null,
+    language: languageKnown ? criteria.language : null,
+  }
+}
+
 export function readPage(params: URLSearchParams): number {
-  const page = Number(params.get(catalogueParamNames.page))
-  return Number.isInteger(page) && page > 0 ? page : 1
+  const raw = params.get(catalogueParamNames.page) ?? ''
+  if (!/^[1-9]\d{0,4}$/.test(raw)) return 1
+  const page = Number(raw)
+  return page <= MAX_PAGE ? page : 1
 }
 
 /** Paramètres d'URL ordonnés ; les critères vides et la page 1 sont omis. */

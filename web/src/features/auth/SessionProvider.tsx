@@ -9,8 +9,10 @@ import {
   SESSION_STORAGE_KEY,
   SessionContext,
   sessionFromUser,
+  type ServerLogoutState,
   type Session,
   type SessionStatus,
+  type SignOutOutcome,
 } from './session'
 
 /** Délai maximal accepté par `setTimeout` (≈ 24,8 jours). */
@@ -60,6 +62,7 @@ export function SessionProvider({ children, initialSession }: SessionProviderPro
     return { status: 'checking', session: null, expired: false }
   })
   const effective: State = loginAvailable ? state : ANONYMOUS
+  const [serverLogout, setServerLogout] = useState<ServerLogoutState>(null)
 
   // Protection héritée : en mode http, une session simulée stockée est effacée.
   useEffect(() => {
@@ -124,23 +127,47 @@ export function SessionProvider({ children, initialSession }: SessionProviderPro
       // Le profil fait foi : il est relu après l'ouverture de session.
       const session = sessionFromUser(await api.auth.me())
       setState({ status: 'authenticated', session, expired: false })
+      setServerLogout(null)
       return session
     },
     [api, loginAvailable],
   )
 
-  const signOut = useCallback(async () => {
+  /** Demande la fermeture au serveur. Un 401 signifie que la session n'existe déjà plus. */
+  const closeServerSession = useCallback(async (): Promise<boolean> => {
+    try {
+      await api.auth.logout()
+      return true
+    } catch (error) {
+      return isApiError(error) && error.status === 401
+    }
+  }, [api])
+
+  const signOut = useCallback(async (): Promise<SignOutOutcome> => {
     // Transition : la navigation de React Router (vers l'accueil) est elle-même une transition.
     // Une mise à jour synchrone re-rendrait l'ancienne route protégée sans session, dont la
     // garde redirigerait vers /connexion au lieu de l'accueil (constaté dans le navigateur).
-    startTransition(() => setState(ANONYMOUS))
-    if (!loginAvailable) return
-    try {
-      await api.auth.logout()
-    } catch {
-      // La session locale est fermée quoi qu'il arrive ; le cookie serveur expirera de lui-même.
-    }
-  }, [api, loginAvailable])
+    // L'interface est fermée dans tous les cas : plus aucune donnée n'est affichée.
+    startTransition(() => {
+      setState(ANONYMOUS)
+      setServerLogout(null)
+    })
+    if (!loginAvailable) return 'not-applicable'
+    // Le serveur n'a pas confirmé : on ne prétend pas que la session est fermée côté serveur
+    // (le cookie peut rester valide et la session être restaurée au prochain chargement).
+    if (await closeServerSession()) return 'confirmed'
+    setServerLogout('failed')
+    return 'failed'
+  }, [closeServerSession, loginAvailable])
+
+  const retryServerLogout = useCallback(async () => {
+    setServerLogout('retrying')
+    const confirmed = await closeServerSession()
+    setServerLogout(confirmed ? 'confirmed' : 'failed')
+    return confirmed
+  }, [closeServerSession])
+
+  const dismissServerLogout = useCallback(() => setServerLogout(null), [])
 
   // Les pages reçoivent l'API enveloppée : un 401 y déclenche l'expiration de session.
   // `expire` est stable (aucune dépendance) : l'API enveloppée n'est recréée que si `api` change.
@@ -155,8 +182,20 @@ export function SessionProvider({ children, initialSession }: SessionProviderPro
       expired: effective.expired,
       signIn,
       signOut,
+      serverLogout,
+      retryServerLogout,
+      dismissServerLogout,
     }),
-    [demoEnabled, loginAvailable, effective, signIn, signOut],
+    [
+      demoEnabled,
+      loginAvailable,
+      effective,
+      signIn,
+      signOut,
+      serverLogout,
+      retryServerLogout,
+      dismissServerLogout,
+    ],
   )
 
   return (

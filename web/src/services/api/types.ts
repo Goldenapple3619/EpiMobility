@@ -14,6 +14,7 @@ import type {
   University,
   UniversityFilterOptions,
   Wish,
+  WishCampaignStatus,
 } from '@/types/domain'
 import type { ApiMode } from '../config'
 
@@ -79,8 +80,20 @@ export type EpiMobilityApi = Readonly<{
   wishes: Readonly<{
     /** Vœux de l'étudiant connecté. */
     listMine: (options?: CallOptions) => Promise<readonly Wish[]>
-    /** Remplace l'ensemble des vœux de l'étudiant connecté (opération atomique). */
+    /**
+     * Remplace l'ensemble des vœux de l'étudiant connecté (opération atomique, brouillon :
+     * 0 à `maxWishes` vœux). Toute modification annule une validation précédente.
+     * 422 : `TOO_MANY_WISHES`, `DUPLICATE_WISH`, `UNKNOWN_UNIVERSITY` ; 403 : `NOT_ELIGIBLE` ;
+     * 409 : `DEADLINE_PASSED`.
+     */
     replaceMine: (wishes: readonly WishInput[], options?: CallOptions) => Promise<readonly Wish[]>
+    /** Éligibilité, limites et état de validation (À valider : `GET /me/wishes/status`). */
+    getStatus: (options?: CallOptions) => Promise<WishCampaignStatus>
+    /**
+     * Validation finale des vœux enregistrés (À valider : `POST /me/wishes/submit`).
+     * 422 `WISHES_INCOMPLETE` si le nombre de vœux diffère de `requiredWishes`.
+     */
+    submitMine: (options?: CallOptions) => Promise<WishCampaignStatus>
   }>
   assignments: Readonly<{
     /** Affectation publiée de l'étudiant connecté, `null` si aucune. */

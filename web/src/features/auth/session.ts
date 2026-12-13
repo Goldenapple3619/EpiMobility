@@ -42,9 +42,27 @@ export type SessionContextValue = Readonly<{
   expired: boolean
   /** Ouvre une session puis récupère le profil. Rejette une `ApiError` en cas d'échec. */
   signIn: (credentials: LoginCredentials) => Promise<Session>
-  /** Ferme la session localement puis côté serveur (une erreur serveur n'empêche pas la fermeture). */
-  signOut: () => Promise<void>
+  /**
+   * Ferme la session dans l'interface, puis demande sa fermeture au serveur. Le résultat indique
+   * honnêtement si le serveur l'a confirmée : en cas d'échec, `serverLogout` vaut `'failed'`.
+   */
+  signOut: () => Promise<SignOutOutcome>
+  /**
+   * État de la dernière fermeture côté serveur : `null` (aucune en cours ou à signaler),
+   * `'failed'` (non confirmée : la session peut rester active sur le serveur),
+   * `'retrying'`, ou `'confirmed'` (confirmée après une nouvelle tentative).
+   */
+  serverLogout: ServerLogoutState
+  /** Nouvelle tentative de fermeture côté serveur après un échec. */
+  retryServerLogout: () => Promise<boolean>
+  /** Masque le message de confirmation après une nouvelle tentative réussie. */
+  dismissServerLogout: () => void
 }>
+
+/** `not-applicable` : aucune session serveur à fermer (mode http sans authentification). */
+export type SignOutOutcome = 'confirmed' | 'failed' | 'not-applicable'
+
+export type ServerLogoutState = 'failed' | 'retrying' | 'confirmed' | null
 
 export const roleLabels: Readonly<Record<Role, string>> = {
   student: 'Étudiant',
