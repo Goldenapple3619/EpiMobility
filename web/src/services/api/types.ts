@@ -1,6 +1,9 @@
 import type {
   Assignment,
   AuthUser,
+  CefrLevel,
+  Continent,
+  CostOfLivingLevel,
   Id,
   LoginCredentials,
   Page,
@@ -9,6 +12,7 @@ import type {
   Simulation,
   Student,
   University,
+  UniversityFilterOptions,
   Wish,
 } from '@/types/domain'
 import type { ApiMode } from '../config'
@@ -20,6 +24,12 @@ export type UniversityFilters = PageParams &
     /** Recherche plein texte sur le nom et la ville. */
     search?: string
     countryCode?: string
+    continent?: Continent
+    /** Langue d'enseignement proposée (ISO 639-1). */
+    language?: string
+    /** Niveau d'anglais exigé au plus égal à ce niveau (destinations accessibles). */
+    englishLevelMax?: CefrLevel
+    costOfLiving?: CostOfLivingLevel
   }>
 
 export type WishInput = Readonly<{ universityId: Id; rank: number }>
@@ -57,6 +67,8 @@ export type EpiMobilityApi = Readonly<{
   universities: Readonly<{
     list: (filters?: UniversityFilters, options?: CallOptions) => Promise<Page<University>>
     get: (id: Id, options?: CallOptions) => Promise<University>
+    /** Valeurs proposées dans les filtres (continents, pays, langues présents). */
+    filterOptions: (options?: CallOptions) => Promise<UniversityFilterOptions>
   }>
   students: Readonly<{
     list: (

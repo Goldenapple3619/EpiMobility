@@ -11,8 +11,9 @@ describe('Catalogue étudiant (mode mock, sans serveur)', () => {
     renderRoute(paths.student.catalogue, { role: 'student' })
 
     expect(screen.getByText('Chargement en cours…')).toBeInTheDocument()
-    expect(await screen.findByRole('rowheader', { name: /Université fictive de Valmont/ }))
-    expect(screen.getByText('7 destinations trouvées.')).toBeInTheDocument()
+    // WEB-09 : grille de cartes (titres) au lieu d'un tableau ; 100 établissements de test.
+    expect(await screen.findByRole('heading', { name: /Université fictive de Valmont/ }))
+    expect(screen.getByText('100 destinations trouvées.')).toBeInTheDocument()
     expect(screen.getByRole('note', { name: 'Mode démonstration' })).toHaveTextContent(
       'données fictives locales',
     )
@@ -20,7 +21,7 @@ describe('Catalogue étudiant (mode mock, sans serveur)', () => {
 
   it('recherche, affiche l’état vide puis efface la recherche', async () => {
     const { user, router } = renderRoute(paths.student.catalogue, { role: 'student' })
-    await screen.findByRole('rowheader', { name: /Valmont/ })
+    await screen.findByRole('heading', { name: /Valmont/ })
 
     const input = screen.getByRole('searchbox', { name: 'Rechercher une destination' })
     await user.type(input, 'norhaven')
@@ -35,22 +36,23 @@ describe('Catalogue étudiant (mode mock, sans serveur)', () => {
 
     await user.click(screen.getByRole('button', { name: 'Effacer la recherche' }))
     expect(input).toHaveFocus()
-    expect(await screen.findByText('7 destinations trouvées.')).toBeInTheDocument()
+    expect(await screen.findByText('100 destinations trouvées.')).toBeInTheDocument()
   })
 
   it('pagine les résultats', async () => {
     const { user } = renderRoute(paths.student.catalogue, { role: 'student' })
     const pagination = await screen.findByRole('navigation', { name: 'Pagination du catalogue' })
-    expect(within(pagination).getByText('Page 1 sur 2')).toBeInTheDocument()
+    // WEB-09 : 100 établissements, 12 par page.
+    expect(within(pagination).getByText('Page 1 sur 9')).toBeInTheDocument()
     expect(within(pagination).getByRole('button', { name: 'Page précédente' })).toBeDisabled()
 
     within(pagination).getByRole('button', { name: 'Page suivante' }).focus()
     await user.keyboard('{Enter}')
     const results = screen.getByRole('region', { name: 'Destinations partenaires (fictives)' })
     expect(results).toHaveFocus()
-    expect(await screen.findByText('Page 2 sur 2')).toBeInTheDocument()
+    expect(await screen.findByText('Page 2 sur 9')).toBeInTheDocument()
     expect(results).toHaveFocus()
-    expect(screen.getAllByRole('rowheader')).toHaveLength(2)
+    expect(within(results).getAllByRole('heading', { level: 3 })).toHaveLength(12)
   })
 
   it('affiche une erreur compréhensible et permet de relancer', async () => {
@@ -80,7 +82,7 @@ describe('Catalogue étudiant (mode mock, sans serveur)', () => {
     expect(
       screen.getByRole('region', { name: 'Destinations partenaires (fictives)' }),
     ).toHaveFocus()
-    expect(await screen.findByRole('rowheader', { name: /Valmont/ })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: /Valmont/ })).toBeInTheDocument()
     expect(list.mock.calls.length).toBeGreaterThan(callsBeforeRetry)
   })
 })
