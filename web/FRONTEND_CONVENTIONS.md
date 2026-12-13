@@ -75,6 +75,33 @@ Les interfaces étudiant et administration consomment la même API REST que l'ap
   [`API_CONTRACTS.md`](./API_CONTRACTS.md), notamment la liste des points à valider avec le Backend.
 - Variables `VITE_*` documentées dans `.env.example` : elles sont publiques, aucun secret.
 
+## Carte interactive (WEB-11)
+
+Vue « Carte » du catalogue (`?vue=carte`), mêmes filtres que la liste. Code : `src/features/map/`.
+
+| Élément | Choix | Licence |
+| --- | --- | --- |
+| Fond de carte | Natural Earth 1:110m, via le paquet `world-atlas@2.0.2` (fichier `land-110m.json` embarqué) | données Natural Earth : **domaine public** ; paquet : ISC |
+| Conversion TopoJSON | `topojson-client@3.1.0` | ISC |
+| Projection et tracé | `d3-geo@3.1.1` (projection Natural Earth, découpe de l'antiméridien) | ISC (dépendances `d3-array`, `internmap` : ISC) |
+
+- **Pourquoi pas Leaflet/OpenLayers + tuiles OSM ?** La CSP Nginx (`img-src 'self' data:`,
+  `connect-src 'self'`) bloque toute tuile externe, et la configuration Nginx est hors du
+  périmètre front-end. La carte est donc un SVG **entièrement local** : aucune requête externe,
+  aucun style en ligne (attributs SVG et classes CSS uniquement), aucune clé d'API.
+- Le module est chargé à la demande (`React.lazy`) : le fond de carte n'alourdit pas le bundle
+  principal.
+- Accessibilité : marqueurs = liens focalisables (nom, ville, pays, « voir la fiche ») ; carte
+  déplaçable au clavier (flèches, `+`/`−`) et par boutons ; lien « Passer la carte » ; **liste
+  textuelle complète** des mêmes destinations sous la carte (alternative sans carte), y compris
+  celles sans position.
+- Coordonnées absentes ou invalides (non numériques, latitude hors ±90, longitude hors ±180) :
+  exclues de la carte, comptées dans un message et signalées « position non disponible » dans la
+  liste (`lib/geo.ts`, `features/map/mapPoints.ts`).
+- La carte charge toutes les destinations filtrées (pages de 100, contrat actuel) ; au-delà de
+  1 000, elle s'affiche partiellement avec un avertissement. Un endpoint dédié (points légers)
+  est proposé au Backend (`API_CONTRACTS.md` §6).
+
 ## Bibliothèque de composants UI
 
 Les composants partagés sont dans `src/components/ui/` et s'importent depuis `@/components/ui`.

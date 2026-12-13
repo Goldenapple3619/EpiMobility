@@ -9,14 +9,17 @@ import {
   countActiveFilters,
   readCriteria,
   readPage,
+  readView,
   writeCriteria,
   type CatalogueCriteria,
+  type CatalogueView,
 } from '@/features/catalogue/catalogueParams'
 import { UniversityCard } from '@/features/catalogue/UniversityCard'
 import {
   useCatalogueFilterOptions,
   useUniversityCatalogue,
 } from '@/features/catalogue/useUniversityCatalogue'
+import { CatalogueMapView } from '@/features/map/CatalogueMapView'
 import { useApi } from '@/services/api/useApi'
 
 function resultSummary(total: number, criteria: CatalogueCriteria): string {
@@ -34,6 +37,7 @@ export function CataloguePage() {
   const [searchParams, setSearchParams] = useSearchParams()
   const criteria = readCriteria(searchParams)
   const page = readPage(searchParams)
+  const view = readView(searchParams)
   const catalogue = useUniversityCatalogue(criteria, page)
   const filterOptions = useCatalogueFilterOptions()
   // Les boutons de pagination et « Réessayer » disparaissent pendant le rechargement : le focus
@@ -43,8 +47,8 @@ export function CataloguePage() {
   const resultsTitle = isDemo ? 'Destinations partenaires (fictives)' : 'Destinations partenaires'
 
   function applyCriteria(next: CatalogueCriteria) {
-    // Tout changement de critère revient à la première page.
-    setSearchParams(writeCriteria(next, 1))
+    // Tout changement de critère revient à la première page (la vue est conservée).
+    setSearchParams(writeCriteria(next, 1, view))
   }
 
   function resetFilters() {
@@ -53,8 +57,12 @@ export function CataloguePage() {
   }
 
   function goToPage(nextPage: number) {
-    setSearchParams(writeCriteria(criteria, nextPage))
+    setSearchParams(writeCriteria(criteria, nextPage, view))
     resultsRef.current?.focus()
+  }
+
+  function changeView(next: CatalogueView) {
+    setSearchParams(writeCriteria(criteria, next === 'list' ? page : 1, next))
   }
 
   function retry() {
@@ -66,7 +74,11 @@ export function CataloguePage() {
   const pageOutOfRange = result !== null && result.items.length === 0 && result.totalItems > 0
 
   let content
-  if (catalogue.status === 'loading') {
+  if (view === 'map') {
+    content = (
+      <CatalogueMapView criteria={criteria} linkState={catalogueReturnState(location.search)} />
+    )
+  } else if (catalogue.status === 'loading') {
     content = <LoadingState />
   } else if (catalogue.status === 'error') {
     content = <ErrorState message={catalogue.error} onRetry={retry} />
@@ -153,6 +165,25 @@ export function CataloguePage() {
           {result && !pageOutOfRange ? resultSummary(result.totalItems, criteria) : ''}
         </p>
 
+        <div className="view-toggle" role="group" aria-label="Mode d’affichage">
+          <Button
+            variant={view === 'list' ? 'primary' : 'secondary'}
+            size="sm"
+            aria-pressed={view === 'list'}
+            onClick={() => changeView('list')}
+          >
+            Liste
+          </Button>
+          <Button
+            variant={view === 'map' ? 'primary' : 'secondary'}
+            size="sm"
+            aria-pressed={view === 'map'}
+            onClick={() => changeView('map')}
+          >
+            Carte
+          </Button>
+        </div>
+
         <div
           ref={resultsRef}
           className="catalogue-results"
@@ -167,7 +198,7 @@ export function CataloguePage() {
           {content}
         </div>
 
-        {result && result.totalPages > 1 && !pageOutOfRange ? (
+        {view === 'list' && result && result.totalPages > 1 && !pageOutOfRange ? (
           <nav className="pagination" aria-label="Pagination du catalogue">
             <Button
               variant="secondary"
