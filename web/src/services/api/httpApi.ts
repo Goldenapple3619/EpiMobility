@@ -8,6 +8,7 @@ import type {
   University,
   UniversityFilterOptions,
   Wish,
+  WishCampaignStatus,
 } from '@/types/domain'
 import type { HttpClient } from '../http/httpClient'
 import type { EpiMobilityApi } from './types'
@@ -25,6 +26,8 @@ export const endpoints = {
   university: (id: string) => `/universities/${encodeURIComponent(id)}`,
   students: '/students',
   myWishes: '/me/wishes',
+  myWishesStatus: '/me/wishes/status',
+  myWishesSubmit: '/me/wishes/submit',
   myAssignment: '/me/assignment',
   rulesets: '/rulesets',
   simulations: '/simulations',
@@ -61,6 +64,10 @@ export function createHttpApi(client: HttpClient): EpiMobilityApi {
       listMine: ({ signal } = {}) => client.get<readonly Wish[]>(endpoints.myWishes, { signal }),
       replaceMine: (wishes, { signal } = {}) =>
         client.put<readonly Wish[]>(endpoints.myWishes, { wishes }, { signal }),
+      getStatus: ({ signal } = {}) =>
+        client.get<WishCampaignStatus>(endpoints.myWishesStatus, { signal }),
+      submitMine: ({ signal } = {}) =>
+        client.post<WishCampaignStatus>(endpoints.myWishesSubmit, undefined, { signal }),
     },
     assignments: {
       getMine: async ({ signal } = {}) => {

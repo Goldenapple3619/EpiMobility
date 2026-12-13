@@ -17,7 +17,18 @@ type Outcome = Readonly<{ tone: 'success' | 'danger'; message: string }> | null
  */
 export function AddToWishesButton({ universityId, universityName }: AddToWishesButtonProps) {
   const api = useApi()
-  const wishes = useAsyncResource((signal) => api.wishes.listMine({ signal }), [api.mode])
+  // WEB-12 : statut de campagne (éligibilité, date limite) lu avec les vœux.
+  const wishes = useAsyncResource(
+    async (signal) => {
+      const [list, status] = await Promise.all([
+        api.wishes.listMine({ signal }),
+        api.wishes.getStatus({ signal }),
+      ])
+      return { list, status }
+    },
+    [api.mode],
+  )
+  const [openedAt] = useState(() => Date.now())
   const [saving, setSaving] = useState(false)
   const [outcome, setOutcome] = useState<Outcome>(null)
   const [addedIds, setAddedIds] = useState<readonly Id[] | null>(null)
@@ -45,7 +56,9 @@ export function AddToWishesButton({ universityId, universityName }: AddToWishesB
     )
   }
 
-  const current = addedIds ?? orderedUniversityIds(wishes.data)
+  const current = addedIds ?? orderedUniversityIds(wishes.data.list)
+  const { status } = wishes.data
+  const closed = status.deadline !== null && Date.parse(status.deadline) <= openedAt
   const rank = current.indexOf(universityId) + 1
 
   async function add() {
@@ -65,7 +78,7 @@ export function AddToWishesButton({ universityId, universityName }: AddToWishesB
       setOutcome({
         tone: 'danger',
         message: isApiError(error)
-          ? error.message
+          ? [error.message, error.fieldErrors[0]?.message].filter(Boolean).join(' ')
           : 'L’ajout n’a pas abouti. Réessayez dans quelques instants.',
       })
     } finally {
@@ -77,7 +90,15 @@ export function AddToWishesButton({ universityId, universityName }: AddToWishesB
 
   return (
     <div className="wish-action">
-      {rank > 0 ? (
+      {!status.eligible ? (
+        <p className="wish-action__status">
+          Vous n’êtes pas éligible à cette campagne : l’ajout de vœux est impossible. {wishesLink}
+        </p>
+      ) : closed ? (
+        <p className="wish-action__status">
+          La date limite de la campagne est dépassée : les vœux ne peuvent plus être modifiés.
+        </p>
+      ) : rank > 0 ? (
         <p ref={statusRef} className="wish-action__status" tabIndex={-1}>
           <strong>Déjà dans vos vœux</strong> (position {rank} sur {current.length}). {wishesLink}
         </p>
