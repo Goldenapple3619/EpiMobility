@@ -38,7 +38,28 @@ export type MockApiOptions = Readonly<{
   requireSession?: boolean
   /** Horloge injectable (tests d'expiration). */
   now?: () => number
+  /** Éligibilité simulée de l'étudiant (WEB-12) ; `true` par défaut. */
+  eligible?: boolean
+  /** Date limite simulée de la campagne de vœux (ISO 8601). */
+  wishesDeadline?: string | null
 }>
+
+const MAX_WISHES = 5
+const DEFAULT_WISHES_DEADLINE = '2027-01-31T22:59:00Z'
+/** Clé des vœux persistés du mode mock (données de démonstration, aucun secret). */
+const MOCK_WISHES_STORAGE_KEY = 'epimobility.mock-wishes'
+
+type StoredWishes = Readonly<{ wishes: readonly Wish[]; submittedAt: string | null }>
+
+function wishError(status: number, code: string, message: string) {
+  return new ApiError({
+    kind: 'http',
+    status,
+    code,
+    message: messageForStatus(status),
+    fieldErrors: [{ field: 'wishes', message }],
+  })
+}
 
 const DEFAULT_SESSION_TTL_MS = 30 * 60 * 1000
 
@@ -128,8 +149,60 @@ export function createMockApi({
   sessionTtlMs = DEFAULT_SESSION_TTL_MS,
   requireSession = false,
   now = Date.now,
+  eligible = true,
+  wishesDeadline = DEFAULT_WISHES_DEADLINE,
 }: MockApiOptions = {}): EpiMobilityApi {
-  let wishes: readonly Wish[] = mockWishes
+  const currentTime = now
+  let memoryWishes: StoredWishes = { wishes: mockWishes, submittedAt: null }
+
+  /** Vœux persistés dans le stockage : conservés après un rafraîchissement de la page. */
+  function readWishes(): StoredWishes {
+    try {
+      const raw = storage?.getItem(MOCK_WISHES_STORAGE_KEY)
+      if (raw) {
+        const parsed = JSON.parse(raw) as StoredWishes
+        if (Array.isArray(parsed.wishes)) return parsed
+      }
+    } catch {
+      // Valeur illisible : repli sur la mémoire.
+    }
+    return memoryWishes
+  }
+
+  function writeWishes(value: StoredWishes) {
+    memoryWishes = value
+    try {
+      storage?.setItem(MOCK_WISHES_STORAGE_KEY, JSON.stringify(value))
+    } catch {
+      // Stockage indisponible : les vœux restent en mémoire jusqu'au rechargement.
+    }
+  }
+
+  function deadlinePassed() {
+    return wishesDeadline !== null && Date.parse(wishesDeadline) <= currentTime()
+  }
+
+  function campaignStatus() {
+    return {
+      maxWishes: MAX_WISHES,
+      requiredWishes: MAX_WISHES,
+      deadline: wishesDeadline,
+      eligible,
+      ineligibilityReason: eligible
+        ? null
+        : 'Dossier de démonstration incomplet : relevé de notes manquant (motif fictif).',
+      submittedAt: readWishes().submittedAt,
+    }
+  }
+
+  function assertCanEdit() {
+    if (!eligible) {
+      throw wishError(403, 'NOT_ELIGIBLE', 'Vous n’êtes pas éligible à cette campagne.')
+    }
+    if (deadlinePassed()) {
+      throw wishError(409, 'DEADLINE_PASSED', 'La date limite de la campagne est dépassée.')
+    }
+  }
   // Repli en mémoire si le stockage est indisponible (navigation privée stricte).
   let memorySession: string | null = null
 
@@ -318,30 +391,58 @@ export function createMockApi({
         ),
     },
     wishes: {
-      listMine: (options) => respondGuarded(() => wishes, latencyMs, options),
+      listMine: (options) => respondGuarded(() => readWishes().wishes, latencyMs, options),
       replaceMine: (input, options) =>
         respondGuarded(
           () => {
-            const maxWishes = mockRulesets.find((ruleset) => ruleset.isActive)?.maxWishes ?? 5
-            if (input.length > maxWishes) {
-              throw new ApiError({
-                kind: 'http',
-                status: 422,
-                code: 'TOO_MANY_WISHES',
-                message: messageForStatus(422),
-                fieldErrors: [{ field: 'wishes', message: `${maxWishes} vœux maximum.` }],
-              })
+            assertCanEdit()
+            if (input.length > MAX_WISHES) {
+              throw wishError(422, 'TOO_MANY_WISHES', `${MAX_WISHES} vœux maximum.`)
             }
-            const now = new Date().toISOString()
-            wishes = input.map((wish, index) => ({
-              id: `wish-demo-${index + 1}`,
-              studentId: MOCK_CURRENT_STUDENT_ID,
-              universityId: wish.universityId,
-              rank: wish.rank,
-              createdAt: now,
-              updatedAt: now,
-            }))
-            return wishes
+            const ids = input.map((wish) => wish.universityId)
+            if (new Set(ids).size !== ids.length) {
+              throw wishError(422, 'DUPLICATE_WISH', 'Une destination ne peut figurer qu’une fois.')
+            }
+            if (ids.some((id) => !mockUniversities.some((university) => university.id === id))) {
+              throw wishError(422, 'UNKNOWN_UNIVERSITY', 'Destination inconnue.')
+            }
+            const ranks = [...input].map((wish) => wish.rank).sort((a, b) => a - b)
+            if (ranks.some((rank, index) => rank !== index + 1)) {
+              throw wishError(422, 'INVALID_RANKS', 'Les rangs doivent aller de 1 à n sans trou.')
+            }
+            const now = new Date(currentTime()).toISOString()
+            const next: readonly Wish[] = [...input]
+              .sort((a, b) => a.rank - b.rank)
+              .map((wish, index) => ({
+                id: `wish-demo-${index + 1}`,
+                studentId: MOCK_CURRENT_STUDENT_ID,
+                universityId: wish.universityId,
+                rank: wish.rank,
+                createdAt: now,
+                updatedAt: now,
+              }))
+            // Toute modification ramène à l'état de brouillon (validation à refaire).
+            writeWishes({ wishes: next, submittedAt: null })
+            return next
+          },
+          latencyMs,
+          options,
+        ),
+      getStatus: (options) => respondGuarded(campaignStatus, latencyMs, options),
+      submitMine: (options) =>
+        respondGuarded(
+          () => {
+            assertCanEdit()
+            const stored = readWishes()
+            if (stored.wishes.length !== MAX_WISHES) {
+              throw wishError(
+                422,
+                'WISHES_INCOMPLETE',
+                `Exactement ${MAX_WISHES} vœux sont exigés pour la validation.`,
+              )
+            }
+            writeWishes({ ...stored, submittedAt: new Date(currentTime()).toISOString() })
+            return campaignStatus()
           },
           latencyMs,
           options,

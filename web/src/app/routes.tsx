@@ -15,6 +15,7 @@ import { PlaceholderPage } from '@/pages/PlaceholderPage'
 import { RouteErrorPage } from '@/pages/RouteErrorPage'
 import { CataloguePage } from '@/pages/student/CataloguePage'
 import { UniversityDetailPage } from '@/pages/student/UniversityDetailPage'
+import { WishesPage } from '@/pages/student/WishesPage'
 import type { RouteHandle } from '@/types/navigation'
 import { paths } from './paths'
 
@@ -88,13 +89,7 @@ export const routes: RouteObject[] = [
               {
                 path: paths.student.wishes,
                 handle: handle({ title: 'Mes vœux', crumb: 'Mes vœux' }),
-                element: (
-                  <PlaceholderPage
-                    space={studentSpace}
-                    title="Mes vœux"
-                    description="Classer ses destinations préférées avant la date limite."
-                  />
-                ),
+                element: <WishesPage />,
               },
               {
                 path: paths.student.assignment,
