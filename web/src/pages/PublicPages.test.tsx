@@ -1,7 +1,8 @@
-import { screen, within } from '@testing-library/react'
+import { screen, waitFor, within } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 import { paths } from '@/app/paths'
 import { expectNoAxeViolations } from '@/test/axe'
+import { demoCredentials, submitLogin } from '@/test/login'
 import { renderRoute } from '@/test/renderRoute'
 
 const DISCLAIMER = 'Projet pédagogique : partenariats fictifs'
@@ -31,9 +32,10 @@ describe('Accueil public', () => {
   it('mène au catalogue via la connexion de démonstration', async () => {
     const { user, router } = renderRoute(paths.home)
     await user.click(screen.getByRole('link', { name: /Explorer le catalogue/ }))
-    expect(router.state.location.pathname).toBe(paths.login)
-    await user.click(screen.getByRole('button', { name: 'Ouvrir la session de démonstration' }))
-    expect(router.state.location.pathname).toBe(paths.student.catalogue)
+    await waitFor(() => expect(router.state.location.pathname).toBe(paths.login))
+    // WEB-08 : connexion par identifiant et mot de passe (compte étudiant fictif).
+    await submitLogin(user, demoCredentials.student)
+    await waitFor(() => expect(router.state.location.pathname).toBe(paths.student.catalogue))
     expect(await screen.findByRole('heading', { level: 1, name: 'Catalogue des destinations' }))
   })
 

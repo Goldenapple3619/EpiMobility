@@ -1,6 +1,8 @@
 import type {
   Assignment,
+  AuthUser,
   Id,
+  LoginCredentials,
   Page,
   PageParams,
   Ruleset,
@@ -23,12 +25,35 @@ export type UniversityFilters = PageParams &
 export type WishInput = Readonly<{ universityId: Id; rank: number }>
 
 /**
+ * Compte de démonstration affiché sur la page de connexion. Fourni UNIQUEMENT par le mode
+ * mock (absent du bundle de production) : ce ne sont pas de vrais identifiants.
+ */
+export type DemoAccount = Readonly<{
+  label: string
+  identifier: string
+  password: string
+}>
+
+/**
  * Contrat d'accès aux données utilisé par les pages. Il est implémenté deux fois :
  * `httpApi` (API réelle) et `mockApi` (données fictives locales). Les pages ne savent pas
  * laquelle est utilisée : changer `VITE_API_MODE` suffit.
  */
 export type EpiMobilityApi = Readonly<{
   mode: ApiMode
+  /** Présent uniquement en mode mock : comptes de démonstration à afficher. */
+  demo?: Readonly<{ accounts: readonly DemoAccount[] }>
+  auth: Readonly<{
+    /**
+     * Ouvre une session. Le serveur pose un cookie `HttpOnly` : aucun jeton n'est renvoyé ni
+     * stocké par le navigateur. 401 = identifiants refusés (message générique).
+     */
+    login: (credentials: LoginCredentials, options?: CallOptions) => Promise<AuthUser>
+    /** Profil de la session courante ; 401 si aucune session ou session expirée. */
+    me: (options?: CallOptions) => Promise<AuthUser>
+    /** Ferme la session côté serveur. */
+    logout: (options?: CallOptions) => Promise<void>
+  }>
   universities: Readonly<{
     list: (filters?: UniversityFilters, options?: CallOptions) => Promise<Page<University>>
     get: (id: Id, options?: CallOptions) => Promise<University>

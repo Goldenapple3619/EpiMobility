@@ -48,8 +48,11 @@ describe('Mode http : aucun accès simulé aux espaces protégés', () => {
 })
 
 describe('Mode mock : la connexion de démonstration reste disponible', () => {
-  it('propose le choix du profil', () => {
+  // WEB-08 : le choix de profil (boutons radio) est remplacé par identifiant + mot de passe.
+  it('propose le formulaire identifiant / mot de passe et les comptes fictifs', async () => {
     renderRoute(paths.login)
-    expect(screen.getByRole('radio', { name: 'Étudiant' })).toBeInTheDocument()
+    expect(await screen.findByRole('textbox', { name: /Identifiant/ })).toBeInTheDocument()
+    expect(screen.getByLabelText(/^Mot de passe/)).toHaveAttribute('type', 'password')
+    expect(screen.getByRole('heading', { name: 'Comptes de démonstration' })).toBeInTheDocument()
   })
 })

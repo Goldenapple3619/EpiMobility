@@ -1,3 +1,4 @@
+import { mockAccounts } from '@/mocks/data/accounts'
 import {
   MOCK_CURRENT_STUDENT_ID,
   mockAssignment,
@@ -7,14 +8,45 @@ import {
   mockWishes,
 } from '@/mocks/data/fixtures'
 import { mockUniversities } from '@/mocks/data/universities'
-import type { Page, PageParams, Wish } from '@/types/domain'
+import type { AuthUser, Page, PageParams, Wish } from '@/types/domain'
 import { ApiError, errorMessages, messageForStatus } from '../http/ApiError'
+import { DEMO_SESSION_STORAGE_KEY } from './sessionStorageKey'
 import type { CallOptions, EpiMobilityApi } from './types'
 
 export type MockApiOptions = Readonly<{
   /** Latence simulée en ms pour rendre visibles les états de chargement (0 en test). */
   latencyMs?: number
+  /**
+   * Stockage imitant le cookie de session et les données serveur persistantes.
+   * Par défaut `sessionStorage` (conservé au rafraîchissement, effacé à la fermeture de l'onglet).
+   */
+  storage?: Storage | null
+  /** Durée de la session simulée (30 min par défaut). */
+  sessionTtlMs?: number
+  /**
+   * Les routes de données exigent une session valide (401 sinon), comme l'API attendue.
+   * Activé au démarrage réel (`bootstrap.ts`) ; désactivé par défaut pour les tests unitaires.
+   */
+  requireSession?: boolean
+  /** Horloge injectable (tests d'expiration). */
+  now?: () => number
 }>
+
+const DEFAULT_SESSION_TTL_MS = 30 * 60 * 1000
+
+type StoredSession = Readonly<{ userId: string; expiresAt: number }>
+
+function defaultStorage(): Storage | null {
+  try {
+    return typeof window === 'undefined' ? null : window.sessionStorage
+  } catch {
+    return null
+  }
+}
+
+function unauthorized(code: 'UNAUTHENTICATED' | 'SESSION_EXPIRED' | 'INVALID_CREDENTIALS') {
+  return new ApiError({ kind: 'http', status: 401, code, message: messageForStatus(401) })
+}
 
 const DEFAULT_PAGE_SIZE = 20
 
@@ -82,14 +114,130 @@ function notFound(): never {
  * Implémentation locale du contrat d'API, sans aucun appel réseau. Activée uniquement par
  * `VITE_API_MODE=mock`. Les vœux modifiés sont conservés en mémoire jusqu'au rechargement.
  */
-export function createMockApi({ latencyMs = 400 }: MockApiOptions = {}): EpiMobilityApi {
+export function createMockApi({
+  latencyMs = 400,
+  storage = defaultStorage(),
+  sessionTtlMs = DEFAULT_SESSION_TTL_MS,
+  requireSession = false,
+  now = Date.now,
+}: MockApiOptions = {}): EpiMobilityApi {
   let wishes: readonly Wish[] = mockWishes
+  // Repli en mémoire si le stockage est indisponible (navigation privée stricte).
+  let memorySession: string | null = null
+
+  function readRaw(): string | null {
+    try {
+      return storage ? storage.getItem(DEMO_SESSION_STORAGE_KEY) : memorySession
+    } catch {
+      return memorySession
+    }
+  }
+
+  function writeRaw(value: string | null) {
+    memorySession = value
+    try {
+      if (!storage) return
+      if (value === null) storage.removeItem(DEMO_SESSION_STORAGE_KEY)
+      else storage.setItem(DEMO_SESSION_STORAGE_KEY, value)
+    } catch {
+      // Stockage plein ou refusé : la session reste en mémoire.
+    }
+  }
+
+  function readSession(): StoredSession | null {
+    const raw = readRaw()
+    if (!raw) return null
+    try {
+      const parsed: unknown = JSON.parse(raw)
+      if (
+        typeof parsed === 'object' &&
+        parsed !== null &&
+        'userId' in parsed &&
+        'expiresAt' in parsed &&
+        typeof parsed.userId === 'string' &&
+        typeof parsed.expiresAt === 'number'
+      ) {
+        return { userId: parsed.userId, expiresAt: parsed.expiresAt }
+      }
+    } catch {
+      // Valeur illisible (ancien format) : traitée comme une absence de session.
+    }
+    writeRaw(null)
+    return null
+  }
+
+  function toAuthUser(session: StoredSession): AuthUser {
+    const account = mockAccounts.find((candidate) => candidate.user.id === session.userId)
+    if (!account) throw unauthorized('UNAUTHENTICATED')
+    return { ...account.user, sessionExpiresAt: new Date(session.expiresAt).toISOString() }
+  }
+
+  /** Session courante valide, ou erreur 401 (absente, inconnue ou expirée). */
+  function currentUser(): AuthUser {
+    const session = readSession()
+    if (!session) throw unauthorized('UNAUTHENTICATED')
+    if (session.expiresAt <= now()) {
+      writeRaw(null)
+      throw unauthorized('SESSION_EXPIRED')
+    }
+    return toAuthUser(session)
+  }
+
+  /** Route de données : exige une session valide lorsque `requireSession` est actif. */
+  function guarded<T>(value: () => T): () => T {
+    return () => {
+      if (requireSession) currentUser()
+      return value()
+    }
+  }
+
+  function respondGuarded<T>(value: () => T, latency: number, options?: CallOptions) {
+    return respond(guarded(value), latency, options)
+  }
 
   return {
     mode: 'mock',
+    demo: {
+      accounts: mockAccounts.map(({ label, identifier, password }) => ({
+        label,
+        identifier,
+        password,
+      })),
+    },
+    auth: {
+      login: (credentials, options) =>
+        respond(
+          () => {
+            const identifier = credentials.identifier.trim().toLocaleLowerCase('fr')
+            const account = mockAccounts.find(
+              (candidate) =>
+                candidate.identifier === identifier && candidate.password === credentials.password,
+            )
+            // Même réponse pour un identifiant inconnu et un mot de passe faux.
+            if (!account) throw unauthorized('INVALID_CREDENTIALS')
+            const session: StoredSession = {
+              userId: account.user.id,
+              expiresAt: now() + sessionTtlMs,
+            }
+            writeRaw(JSON.stringify(session))
+            return toAuthUser(session)
+          },
+          latencyMs,
+          options,
+        ),
+      me: (options) => respond(currentUser, latencyMs, options),
+      logout: (options) =>
+        respond(
+          () => {
+            writeRaw(null)
+          },
+          latencyMs,
+          options,
+        ),
+    },
     universities: {
       list: (filters = {}, options) =>
-        respond(
+        respondGuarded(
           () => {
             const search = filters.search ? normalize(filters.search.trim()) : ''
             const filtered = mockUniversities.filter(
@@ -103,7 +251,7 @@ export function createMockApi({ latencyMs = 400 }: MockApiOptions = {}): EpiMobi
           options,
         ),
       get: (id, options) =>
-        respond(
+        respondGuarded(
           () => mockUniversities.find((university) => university.id === id) ?? notFound(),
           latencyMs,
           options,
@@ -111,7 +259,7 @@ export function createMockApi({ latencyMs = 400 }: MockApiOptions = {}): EpiMobi
     },
     students: {
       list: (params = {}, options) =>
-        respond(
+        respondGuarded(
           () => {
             const search = params.search ? normalize(params.search.trim()) : ''
             const filtered = mockStudents.filter(
@@ -128,9 +276,9 @@ export function createMockApi({ latencyMs = 400 }: MockApiOptions = {}): EpiMobi
         ),
     },
     wishes: {
-      listMine: (options) => respond(() => wishes, latencyMs, options),
+      listMine: (options) => respondGuarded(() => wishes, latencyMs, options),
       replaceMine: (input, options) =>
-        respond(
+        respondGuarded(
           () => {
             const maxWishes = mockRulesets.find((ruleset) => ruleset.isActive)?.maxWishes ?? 5
             if (input.length > maxWishes) {
@@ -158,16 +306,16 @@ export function createMockApi({ latencyMs = 400 }: MockApiOptions = {}): EpiMobi
         ),
     },
     assignments: {
-      getMine: (options) => respond(() => mockAssignment, latencyMs, options),
+      getMine: (options) => respondGuarded(() => mockAssignment, latencyMs, options),
     },
     rulesets: {
-      list: (options) => respond(() => mockRulesets, latencyMs, options),
+      list: (options) => respondGuarded(() => mockRulesets, latencyMs, options),
     },
     simulations: {
       list: (params = {}, options) =>
-        respond(() => paginate(mockSimulations, params), latencyMs, options),
+        respondGuarded(() => paginate(mockSimulations, params), latencyMs, options),
       get: (id, options) =>
-        respond(
+        respondGuarded(
           () => mockSimulations.find((simulation) => simulation.id === id) ?? notFound(),
           latencyMs,
           options,

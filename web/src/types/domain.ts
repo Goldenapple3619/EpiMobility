@@ -113,3 +113,24 @@ export type PageParams = Readonly<{
   page?: number
   pageSize?: number
 }>
+
+/** Rôles applicatifs provisoires (À valider : liste définitive avec le pôle Backend). */
+export type Role = 'student' | 'admin'
+
+/**
+ * Profil de l'utilisateur connecté, renvoyé par `GET /auth/me` (À valider).
+ * Aucun jeton n'y figure : la session est portée par un cookie `HttpOnly` côté serveur.
+ */
+export type AuthUser = Readonly<{
+  id: Id
+  role: Role
+  displayName: string
+  /** Fin de validité de la session, si le serveur la communique ; `null` sinon. */
+  sessionExpiresAt: IsoDateTime | null
+}>
+
+/** Identifiants saisis dans le formulaire ; transmis une seule fois, jamais conservés. */
+export type LoginCredentials = Readonly<{
+  identifier: string
+  password: string
+}>
