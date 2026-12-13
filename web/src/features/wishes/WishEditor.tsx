@@ -7,6 +7,7 @@ import { useApi } from '@/services/api/useApi'
 import type { Id, University, WishCampaignStatus } from '@/types/domain'
 import { formatLocation } from '../catalogue/labels'
 import { MAX_WISHES, toWishInputs } from './rules'
+import { useDeadlinePassed } from './useDeadlinePassed'
 import {
   addWish,
   canSubmit,
@@ -70,15 +71,28 @@ export function WishEditor({ initialStatus, initialSavedIds, universities }: Wis
   const [busy, setBusy] = useState<'save' | 'submit' | null>(null)
   const [confirmOpen, setConfirmOpen] = useState(false)
   const pendingFocus = useRef<FocusTarget | null>(null)
-  // Instant d'ouverture de la page : l'affichage « date limite dépassée » est indicatif,
-  // le serveur refuse de toute façon une modification tardive (409 DEADLINE_PASSED).
-  const [openedAt] = useState(() => Date.now())
 
   const byId = new Map(universities.map((university) => [university.id, university]))
   const nameOf = (id: Id) => byId.get(id)?.name ?? `Destination indisponible (${id})`
   const dirty = !sameOrder(draft, savedIds)
-  const deadlinePassed = status.deadline !== null && Date.parse(status.deadline) <= openedAt
+  // Recalculé à l'échéance : la page passe en lecture seule si la campagne expire pendant l'édition.
+  const deadlinePassed = useDeadlinePassed(status.deadline)
   const readOnly = !status.eligible || deadlinePassed
+
+  // Expiration pendant l'utilisation : les commandes disparaissent. Le message est annoncé et
+  // reçoit le focus si celui-ci a été perdu (jamais sur <body>).
+  const deadlineNoticeRef = useRef<HTMLDivElement>(null)
+  const [passedAtOpening] = useState(deadlinePassed)
+  const expiredDuringUse = deadlinePassed && !passedAtOpening
+  const deadlineSeen = useRef(deadlinePassed)
+  useEffect(() => {
+    const justExpired = deadlinePassed && !deadlineSeen.current
+    deadlineSeen.current = deadlinePassed
+    if (!justExpired) return
+    const active = document.activeElement
+    if (!active || active === document.body || !active.isConnected)
+      deadlineNoticeRef.current?.focus()
+  }, [deadlinePassed])
   const isFull = draft.length >= MAX_WISHES
 
   // Focus différé : appliqué après le rendu qui a déplacé ou retiré l'élément.
@@ -256,9 +270,14 @@ export function WishEditor({ initialStatus, initialSavedIds, universities }: Wis
           seule. Contactez le service des relations internationales.
         </Alert>
       ) : deadlinePassed ? (
-        <Alert tone="warning" title="Date limite dépassée">
-          Les vœux ne peuvent plus être modifiés.
-        </Alert>
+        <div ref={deadlineNoticeRef} tabIndex={-1} className="wishes__deadline">
+          <Alert tone="warning" title="Date limite dépassée" live={expiredDuringUse}>
+            Les vœux ne peuvent plus être modifiés.
+            {expiredDuringUse && dirty
+              ? ' Les modifications non enregistrées n’ont pas été transmises : seul le dernier brouillon enregistré est pris en compte.'
+              : null}
+          </Alert>
+        </div>
       ) : null}
 
       {feedback ? (
@@ -439,7 +458,7 @@ export function WishEditor({ initialStatus, initialSavedIds, universities }: Wis
       )}
 
       <Modal
-        open={confirmOpen}
+        open={confirmOpen && !readOnly}
         onClose={() => setConfirmOpen(false)}
         title="Valider vos 5 vœux ?"
         description="Votre classement sera transmis pour l’affectation. Vous pourrez encore le modifier avant la date limite, mais il faudra alors le valider de nouveau."

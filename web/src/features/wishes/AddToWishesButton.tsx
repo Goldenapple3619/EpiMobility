@@ -6,6 +6,7 @@ import { useApi } from '@/services/api/useApi'
 import { isApiError } from '@/services/http/ApiError'
 import type { Id } from '@/types/domain'
 import { MAX_WISHES, orderedUniversityIds, toWishInputs } from './rules'
+import { useDeadlinePassed } from './useDeadlinePassed'
 
 type AddToWishesButtonProps = Readonly<{ universityId: Id; universityName: string }>
 
@@ -28,7 +29,8 @@ export function AddToWishesButton({ universityId, universityName }: AddToWishesB
     },
     [api.mode],
   )
-  const [openedAt] = useState(() => Date.now())
+  // Recalculé à l'échéance : le bouton disparaît si la campagne expire page ouverte.
+  const closed = useDeadlinePassed(wishes.status === 'success' ? wishes.data.status.deadline : null)
   const [saving, setSaving] = useState(false)
   const [outcome, setOutcome] = useState<Outcome>(null)
   const [addedIds, setAddedIds] = useState<readonly Id[] | null>(null)
@@ -58,7 +60,6 @@ export function AddToWishesButton({ universityId, universityName }: AddToWishesB
 
   const current = addedIds ?? orderedUniversityIds(wishes.data.list)
   const { status } = wishes.data
-  const closed = status.deadline !== null && Date.parse(status.deadline) <= openedAt
   const rank = current.indexOf(universityId) + 1
 
   async function add() {
