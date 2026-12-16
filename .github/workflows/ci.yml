@@ -1,0 +1,133 @@
+name: CI
+
+on:
+  pull_request:
+  workflow_call:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  web:
+    name: Web lint, typecheck, test, build
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run format:check
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run build
+      - run: npm run check:bundle
+
+  api:
+    name: API test
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: api
+
+    services:
+      postgres:
+        image: postgres:15
+        env:
+          POSTGRES_USER: mobility
+          POSTGRES_PASSWORD: ci-only-password
+          POSTGRES_DB: mobility
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U mobility -d mobility"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DB_HOST: localhost
+      POSTGRES_USER: mobility
+      POSTGRES_PASSWORD: ci-only-password
+      POSTGRES_DB: mobility
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: api/package-lock.json
+
+      - run: npm ci
+      - name: Syntax check
+        run: node --check index.js
+      - run: npm test
+
+  docker:
+    name: Docker build images + smoke test
+    needs: [web, api]
+    runs-on: ubuntu-latest
+    env:
+      IMAGE_PREFIX: epimobility-ci
+      IMAGE_TAG: ci
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: docker/setup-buildx-action@v3
+
+      - name: Build api image
+        uses: docker/build-push-action@v6
+        with:
+          context: api
+          load: true
+          tags: epimobility-ci-api:ci
+          cache-from: type=gha,scope=api
+          cache-to: type=gha,scope=api,mode=max
+
+      - name: Build web image
+        uses: docker/build-push-action@v6
+        with:
+          context: web
+          load: true
+          tags: epimobility-ci-web:ci
+          cache-from: type=gha,scope=web
+          cache-to: type=gha,scope=web,mode=max
+
+      - name: Start the production stack
+        run: |
+          cp .env.example .env
+          docker network create caddy_proxy
+          docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --no-build --wait --wait-timeout 120
+
+      - name: Smoke test (what Caddy would see)
+        run: |
+          curl_in_net() {
+            docker run --rm --network caddy_proxy curlimages/curl:latest -fsS "$@"
+          }
+          echo "::group::nginx health";        curl_in_net http://mobility-web:8080/healthz; echo "::endgroup::"
+          echo "::group::API through nginx";   curl_in_net http://mobility-web:8080/api/health | tee /tmp/api.json; echo "::endgroup::"
+          grep -q '"msg":"ok"' /tmp/api.json
+          echo "::group::App shell";           curl_in_net http://mobility-web:8080/ | tee /tmp/index.html | head -c 300; echo "::endgroup::"
+          grep -q 'id="root"' /tmp/index.html
+          echo "::group::SPA deep link";       curl_in_net http://mobility-web:8080/etudiant/catalogue | grep -q 'id="root"'; echo "::endgroup::"
+
+      - name: Dump logs on failure
+        if: failure()
+        run: docker compose -f docker-compose.yml -f docker-compose.prod.yml logs --no-color --tail=100
+
+      - name: Stop the stack
+        if: always()
+        run: docker compose -f docker-compose.yml -f docker-compose.prod.yml down -v --remove-orphans

@@ -1,0 +1,25 @@
+# Copy to your Caddy stack as "Caddyfile" (the repo .gitignore already ignores that name) and
+# replace the domain. One site block per subdomain; Caddy gets/renews the TLS certificate itself.
+#
+# `mobility-web` is the network alias given to the web container by docker-compose.prod.yml on the
+# shared `caddy_proxy` Docker network. Port 8080 is nginx inside that container.
+
+mobility.example.com {
+	reverse_proxy mobility-web:8080 {
+		# nginx reads this header (see web/nginx/default.conf) so the API sees the real visitor IP,
+		# which matters for rate limiting and logs.
+		header_up X-Real-IP {client_ip}
+	}
+}
+
+# --- Optional but recommended behind Cloudflare ---------------------------------------------------
+# With the orange cloud on, Caddy only sees Cloudflare's IPs, so {client_ip} would be a Cloudflare
+# address. Tell Caddy to trust Cloudflare and read the visitor IP from CF-Connecting-IP.
+# Paste the current ranges from https://www.cloudflare.com/ips/ . Needs Caddy >= 2.7.
+#
+# {
+# 	servers {
+# 		trusted_proxies static <ipv4 ranges...> <ipv6 ranges...>
+# 		client_ip_headers CF-Connecting-IP
+# 	}
+# }
