@@ -16,6 +16,7 @@
 #   IMAGE_PREFIX  image repository prefix, default ghcr.io/goldenapple3619/epimobility
 #   GHCR_USER     if set, `docker login ghcr.io` is done with the token piped on stdin
 #   WAIT_TIMEOUT  seconds to wait for healthy containers (default 180)
+
 set -euo pipefail
 
 cd "$(dirname "$0")/.."
@@ -33,12 +34,10 @@ PREV_TAG="$(cat "$STATE_FILE" 2>/dev/null || true)"
 
 compose() { docker compose -f docker-compose.yml -f docker-compose.prod.yml "$@"; }
 
-# ---- Pre-flight ---------------------------------------------------------------------------------
 [[ -f .env ]] || die ".env not found in $(pwd). Copy .env.example to .env and fill it in (see doc/DEPLOYMENT.md)."
 docker network inspect caddy_proxy >/dev/null 2>&1 \
   || die "Docker network 'caddy_proxy' does not exist. Start your Caddy stack first (or: docker network create caddy_proxy)."
 
-# ---- Registry login (token comes from stdin, is never written to a file by this script) ---------
 if [[ -n "${GHCR_USER:-}" ]]; then
   log "Logging in to ghcr.io as ${GHCR_USER}"
   docker login ghcr.io -u "$GHCR_USER" --password-stdin >/dev/null
@@ -46,7 +45,6 @@ if [[ -n "${GHCR_USER:-}" ]]; then
 fi
 exec </dev/null   # nothing below needs stdin
 
-# ---- Deploy -------------------------------------------------------------------------------------
 log "Deploying tag '${IMAGE_TAG}' (previous: '${PREV_TAG:-none}')"
 # Only pull our own images: never silently upgrade the postgres image during an app deploy.
 compose pull api web
@@ -72,7 +70,6 @@ else
   exit 1
 fi
 
-# ---- Cleanup: keep the running tag and the previous one (for fast rollback) ---------------------
 for svc in api web; do
   repo="${IMAGE_PREFIX}-${svc}"
   docker image ls "$repo" --format '{{.Tag}}' \
