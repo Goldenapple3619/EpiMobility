@@ -3,8 +3,20 @@ networks:
     external: true
     name: caddy_proxy
 
+x-hardening: &hardening
+  security_opt:
+    - no-new-privileges:true
+  cap_drop:
+    - ALL
+
+services:
+  api:
+    <<: *hardening
+    image: ${IMAGE_PREFIX:-ghcr.io/goldenapple3619/epimobility}-api:${IMAGE_TAG:-latest}
 
   web:
+    <<: *hardening
+    image: ${IMAGE_PREFIX:-ghcr.io/goldenapple3619/epimobility}-web:${IMAGE_TAG:-latest}
     networks:
       edge:
       proxy:
