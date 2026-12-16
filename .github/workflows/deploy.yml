@@ -136,9 +136,10 @@ jobs:
           printf '%s' "$GHCR_TOKEN" | ssh vps \
             "cd '$DEPLOY_PATH' && GHCR_USER='$GHCR_USER' IMAGE_PREFIX='$IMAGE_PREFIX' IMAGE_TAG='$IMAGE_TAG' ./scripts/deploy.sh"
 
-      - name: Verify public URL
+      - name: Verify through Caddy on the VPS
         if: ${{ vars.PUBLIC_URL != '' }}
         env:
           PUBLIC_URL: ${{ vars.PUBLIC_URL }}
         run: |
-          curl -fsS --retry 10 --retry-delay 5 --retry-all-errors "${PUBLIC_URL%/}/api/health"
+          host="${PUBLIC_URL#https://}"; host="${host%%/*}"
+          ssh vps "curl -fsS --retry 10 --retry-delay 5 --retry-all-errors --resolve '$host:443:127.0.0.1' 'https://$host/api/health'"
