@@ -1,0 +1,11 @@
+services:
+  api:
+    ports:
+      - "0.0.0.0:${API_PORT:-8000}:8000"
+  db:
+    ports:
+      - "0.0.0.0:${DB_PUBLISHED_PORT:-5432}:5432"
+  web:
+    ports:
+      - "0.0.0.0:${WEB_PORT:-80}:8080"
+    networks: [data, edge]
