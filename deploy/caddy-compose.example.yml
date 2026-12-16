@@ -1,0 +1,29 @@
+# Minimal Caddy stack, only needed if you do not already run one. It owns the `caddy_proxy`
+# network that docker-compose.prod.yml attaches the web container to.
+#
+#   mkdir -p ~/caddy && cd ~/caddy
+#   cp <repo>/deploy/caddy-compose.example.yml docker-compose.yml
+#   cp <repo>/deploy/Caddyfile.example Caddyfile      # edit the domain
+#   docker compose up -d
+
+services:
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    networks: [proxy]
+
+volumes:
+  caddy_data:
+  caddy_config:
+
+networks:
+  proxy:
+    name: caddy_proxy

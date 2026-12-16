@@ -15,6 +15,12 @@ http://localhost {
 }
 ```
 
+## CI/CD and deployment
+
+Pull requests are tested by GitHub Actions (lint, typecheck, tests, build, Docker smoke test); every
+push to `main` is built, pushed to GHCR and deployed to the VPS automatically, with health-checked
+rollback. Setup guide, secrets and rollback instructions: [doc/DEPLOYMENT.md](doc/DEPLOYMENT.md).
+
 ## Using the project
 
 ### For developpement
